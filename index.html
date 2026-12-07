@@ -29,6 +29,16 @@
     transition:transform .25s;z-index:99;max-width:90vw;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.4);font-size:18px}
   #toast.show{transform:translateX(-50%) translateY(0)}
   .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
+  .rulestab{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:60;writing-mode:vertical-rl;padding:16px 9px;border-radius:12px 0 0 12px;font-size:15px;box-shadow:0 2px 10px rgba(0,0,0,.4)}
+  .rulestab.open{right:min(420px,86vw)}
+  .drawer{position:fixed;right:0;top:0;bottom:0;width:min(420px,86vw);background:#123d2b;z-index:59;overflow:auto;padding:18px 18px 30px;box-shadow:-6px 0 20px rgba(0,0,0,.45);line-height:1.45;font-size:15px}
+  .drawer li{margin:7px 0}
+  .drawer h3{margin:14px 0 4px;color:var(--gold)}
+  .pchip.ask{cursor:pointer;border-color:var(--gold);animation:pulse 1.2s infinite}
+  .books{font-size:12px;margin-top:4px;color:var(--gold)}
+  .suits{display:flex;gap:10px}
+  .suits button{font-size:40px;padding:8px 18px;background:#fff}
+  .suitbadge{font-size:28px;background:#fff;border-radius:10px;padding:2px 10px;margin-top:4px}
   .modal .box{background:#123d2b;border-radius:18px;padding:18px 20px;max-width:620px;max-height:88vh;overflow:auto;line-height:1.45}
   .modal li{margin:6px 0}
 
@@ -139,9 +149,11 @@ const GAMES={
   r500:{name:'Rummy 500',blurb:'Score for every card you lay down. Dig deep in the discard pile. First to 500.',min:2,max:4,minRun:3,dupSuits:false,deep:true,target:500,score:'high'},
   gin:{name:'Gin Rummy',blurb:'2 players. Build in your hand, then knock. First to 100.',min:2,max:2,minRun:3,dupSuits:false,gin:true,target:100,score:'high'},
   kalooki:{name:'Kalooki',blurb:'2 decks + jokers, 13 cards. Open with 40+ points. Low score wins.',min:2,max:4,minRun:3,dupSuits:false,decks:2,jokers:4,hand:13,open:true,target:150,score:'low'},
-  contract:{name:'Contract Rummy',blurb:'7 rounds, a different contract each round. Jokers wild. Low score wins.',min:2,max:4,minRun:4,dupSuits:true,decks:2,jokers:4,contract:true,rounds:7,score:'low'}
+  contract:{name:'Contract Rummy',blurb:'7 rounds, a different contract each round. Jokers wild. Low score wins.',min:2,max:4,minRun:4,dupSuits:true,decks:2,jokers:4,contract:true,rounds:7,score:'low'},
+  eights:{name:'Crazy Eights',blurb:'Match the suit or number. 8s are wild. First to empty their hand.',min:2,max:4,eights:true,score:'high'},
+  fish:{name:'Go Fish',blurb:'Ask other players for cards and collect sets of four. Great with kids.',min:2,max:4,fish:true,score:'high'}
 };
-const DEFAULT_OPTS={standard:{hand:'auto',jokers:'off'},r500:{hand:'auto',jokers:'off'},gin:{},kalooki:{open:'40'},contract:{}};
+const DEFAULT_OPTS={standard:{hand:'auto',jokers:'off'},r500:{hand:'auto',jokers:'off'},gin:{},kalooki:{open:'40'},contract:{},eights:{},fish:{}};
 const CONTRACTS=[
   {s:2,r:0,hand:10,label:'2 sets'},{s:1,r:1,hand:10,label:'1 set + 1 run'},{s:0,r:2,hand:10,label:'2 runs'},
   {s:3,r:0,hand:10,label:'3 sets'},{s:2,r:1,hand:12,label:'2 sets + 1 run'},{s:1,r:2,hand:12,label:'1 set + 2 runs'},{s:0,r:3,hand:12,label:'3 runs'}];
@@ -156,6 +168,7 @@ function handPts(c,game){
     case 'kalooki': return isJoker(c)?50:v===1?11:Math.min(v,10);
     case 'contract': return isJoker(c)?25:v===1?15:v>=10?10:5;
     case 'gin': return Math.min(v,10);
+    case 'eights': return v===8?50:Math.min(v,10);
     default: return isJoker(c)?15:Math.min(v,10);
   }
 }
@@ -265,7 +278,7 @@ function norm(r){
     r.sel[p]=(r.sel[p]||[]).filter(c=>r.hands[p].includes(c));
     r.stage[p]=(r.stage[p]||[]).filter(g=>g&&g.length);
   });
-  r.stock=r.stock||[]; r.discard=r.discard||[];
+  r.stock=r.stock||[]; r.discard=r.discard||[]; r.books=r.books||{};
   r.melds=(r.melds||[]).map(m=>({...m,cards:m.cards||[]}));
   r.log=r.log||[];
   return r;
@@ -279,6 +292,7 @@ function handSize(r){
   const g=G(r), n=r.order.length;
   if(g.gin) return 10;
   if(g.contract) return contractOf(r).hand;
+  if(g.eights||g.fish) return n===2?7:5;
   if(g.hand) return g.hand;
   const h=r.opts.hand;
   if(h&&h!=='auto') return +h;
@@ -296,7 +310,9 @@ function deal(r){
   for(let i=0;i<size;i++) r.order.forEach(p=>r.hands[p].push(deck.pop()));
   r.discard=[deck.pop()]; r.stock=deck; r.melds=[];
   r.turn=(r.round-1)%n; r.phase='draw'; r.took=null; r.mustUse=null; r.tookDiscard=false;
-  r.status='playing'; r.lastRound=null; r.log=[]; r.sel={}; r.stage={}; r.opened={}; r.melded={};
+  r.status='playing'; r.lastRound=null; r.log=[]; r.sel={}; r.stage={}; r.opened={}; r.melded={}; r.suit=null; r.books={}; r.asked=null;
+  r.phase=startPhase(r);
+  if(g.fish){ r.stock.push(...r.discard); shuffle(r.stock); r.discard=[]; r.order.forEach(p=>fishBooks(r,p)); }
   addLog(r,`Round ${r.round} dealt${g.contract?' – contract: '+contractOf(r).label:''}. ${nameOf(r,r.order[r.turn])} goes first.`);
 }
 function champion(r,low){
@@ -345,7 +361,30 @@ function endGin(r,knocker,discard){
   addLog(r,`${nameOf(r,knocker)} knocked – ${kind} ${nameOf(r,winner)} scores ${total}.`);
   if(r.players[winner].score>=G(r).target){ r.status='gameover'; r.champion=winner; }
 }
-function nextTurn(r){ r.turn=(r.turn+1)%r.order.length; r.phase='draw'; r.took=null; r.mustUse=null; r.tookDiscard=false; }
+const startPhase=r=>G(r).eights?'play':G(r).fish?'ask':'draw';
+function nextTurn(r){ r.turn=(r.turn+1)%r.order.length; r.phase=startPhase(r); r.took=null; r.mustUse=null; r.tookDiscard=false; }
+// ---- Go Fish helpers ----
+function fishBooks(r,p){
+  const h=r.hands[p], cnt={};
+  h.forEach(c=>cnt[rankOf(c)]=(cnt[rankOf(c)]||0)+1);
+  Object.entries(cnt).forEach(([rk,n])=>{ if(n===4){ r.hands[p]=r.hands[p].filter(c=>rankOf(c)!==rk); r.books[p]=[...(r.books[p]||[]),rk]; addLog(r,`📚 ${nameOf(r,p)} completed a book of ${rk}s!`); } });
+}
+function fishTotal(r){ return r.order.reduce((s,p)=>s+(r.books[p]||[]).length,0); }
+function endFish(r){
+  const rows={}; let best=-1, winner='';
+  r.order.forEach(p=>{ const b=(r.books[p]||[]).length; rows[p]={books:b,change:b}; r.players[p].score+=b; if(b>best){best=b;winner=p;} });
+  r.lastRound={winner,rows,total:best}; r.status='roundover'; r.phase=null; r.sel={};
+  addLog(r,`🎉 ${nameOf(r,winner)} has the most books!`);
+}
+function fishNext(r){
+  for(let k=0;k<r.order.length;k++){
+    if(fishTotal(r)>=13){ endFish(r); return; }
+    r.turn=(r.turn+1)%r.order.length; const p=r.order[r.turn];
+    if(!r.hands[p].length && r.stock.length){ r.hands[p].push(r.stock.pop()); fishBooks(r,p); }
+    if(r.hands[p].length){ r.phase='ask'; r.asked=null; return; }
+  }
+  endFish(r);
+}
 
 function apply(r,pid,a){
   const g=G(r);
@@ -390,6 +429,64 @@ function apply(r,pid,a){
   if(r.order[r.turn]!==pid) throw new Error(`It's ${nameOf(r,r.order[r.turn])}'s turn`);
   const hand=r.hands[pid], me=nameOf(r,pid), sel=r.sel[pid]||[];
   const needOpen=(g.open||g.contract)&&!r.opened[pid];
+  if(g.eights){
+    if(a.type==='drawStock'){
+      if(r.phase!=='play') throw new Error('Choose a suit first');
+      if(!r.stock.length){
+        if(r.discard.length<=1){ addLog(r,`${me} can't draw – passes.`); nextTurn(r); return r; }
+        const top=r.discard.pop(); r.stock=shuffle(r.discard); r.discard=[top];
+      }
+      hand.push(r.stock.pop()); addLog(r,`${me} drew a card.`); return r;
+    }
+    if(a.type==='discard'){
+      if(r.phase!=='play') throw new Error('Choose a suit first');
+      if(sel.length!==1) throw new Error(`${me}: select 1 card on your phone, then tap the discard pile`);
+      const card=sel[0], top=r.discard[r.discard.length-1], suit=r.suit||suitOf(top);
+      if(!(rankOf(card)==='8'||suitOf(card)===suit||rankOf(card)===rankOf(top))) throw new Error(`That doesn't match – play a ${SYM[suit]}, a ${rankOf(top)}, or an 8. Or tap the deck to draw.`);
+      removeCards(hand,[card]); r.discard.push(card); r.sel[pid]=[]; r.suit=null;
+      addLog(r,`${me} played the ${pretty(card)}.`);
+      if(!hand.length){ endRound(r,pid); return r; }
+      if(rankOf(card)==='8'){ r.phase='suit'; return r; }
+      nextTurn(r); return r;
+    }
+    if(a.type==='suit'){
+      if(r.phase!=='suit') throw new Error('No suit to choose');
+      r.suit=a.suit; addLog(r,`${me} chose ${SYM[a.suit]}.`); nextTurn(r); return r;
+    }
+    throw new Error("In Crazy Eights: tap the discard pile to play, or the deck to draw");
+  }
+  if(g.fish){
+    if(a.type==='ask'){
+      if(r.phase!=='ask') throw new Error('Go fish! Tap the pond');
+      if(sel.length!==1) throw new Error(`${me}: select a card on your phone to ask for that number`);
+      if(a.target===pid||!r.players[a.target]) throw new Error('Tap another player to ask');
+      const rk=rankOf(sel[0]), got=r.hands[a.target].filter(c=>rankOf(c)===rk);
+      r.sel[pid]=[];
+      if(got.length){
+        r.hands[a.target]=r.hands[a.target].filter(c=>rankOf(c)!==rk); hand.push(...got);
+        addLog(r,`${me} asked ${nameOf(r,a.target)} for ${rk}s and got ${got.length}! Go again.`);
+        fishBooks(r,pid);
+        if(fishTotal(r)>=13){ endFish(r); return r; }
+        if(!r.hands[pid].length){ if(r.stock.length){ r.hands[pid].push(r.stock.pop()); fishBooks(r,pid);} else { fishNext(r); return r; } }
+        return r;
+      }
+      addLog(r,`${me} asked ${nameOf(r,a.target)} for ${rk}s – 🐟 Go fish!`);
+      if(!r.stock.length){ fishNext(r); return r; }
+      r.phase='fish'; r.asked=rk; return r;
+    }
+    if(a.type==='drawStock'){
+      if(r.phase!=='fish') throw new Error('Ask someone first: select a card on your phone, then tap a player');
+      const c=r.stock.pop(); hand.push(c);
+      const lucky=rankOf(c)===r.asked;
+      fishBooks(r,pid);
+      if(fishTotal(r)>=13){ endFish(r); return r; }
+      if(lucky){ addLog(r,`${me} fished the ${rankOf(c)} they wanted – go again!`); r.phase='ask'; r.asked=null;
+        if(!r.hands[pid].length){ if(r.stock.length){ r.hands[pid].push(r.stock.pop()); fishBooks(r,pid);} else fishNext(r); }
+        return r; }
+      addLog(r,`${me} fished a card.`); fishNext(r); return r;
+    }
+    throw new Error('In Go Fish: select a card, then tap a player to ask');
+  }
   const afterPlay=()=>{ r.sel[pid]=[]; if(r.mustUse && !hand.includes(r.mustUse)) r.mustUse=null; if(!hand.length) endRound(r,pid); };
   switch(a.type){
     case 'drawStock':{
@@ -515,8 +612,20 @@ const RULES={
   contract:['<b>7 rounds</b>, each with a contract: 1) 2 sets · 2) 1 set + 1 run · 3) 2 runs · 4) 3 sets · 5) 2 sets + 1 run · 6) 1 set + 2 runs · 7) 3 runs.',
     '<b>2 decks + 4 jokers</b> (wild). Rounds 1–4: 10 cards. Rounds 5–7: 12 cards.','<b>Sets:</b> 3+ of the same number (any suits). <b>Runs:</b> 4+ in a row, same suit.',
     'On your phone, tap cards and press <b>Group</b> for each part of the contract, then tap <b>Lay down</b> on the tablet. The whole contract goes down at once.',
-    'After that you can only add cards to melds on the table – yours or anyone\'s.','First out ends the round. Penalty for cards left: 2–9 = 5, 10–K = 10, A = 15, Joker = 25. <b>Lowest total after 7 rounds wins.</b>']
+    'After that you can only add cards to melds on the table – yours or anyone\'s.','First out ends the round. Penalty for cards left: 2–9 = 5, 10–K = 10, A = 15, Joker = 25. <b>Lowest total after 7 rounds wins.</b>'],
+  eights:['2 players get 7 cards, 3–4 players get 5.','<b>Your turn:</b> play one card that matches the top of the discard pile by <b>suit</b> or by <b>number</b>.',
+    '<b>8s are wild</b> – play an 8 any time, then choose the new suit on the tablet.','If you can\'t (or don\'t want to) play, tap the <b>deck</b> to draw. Keep drawing until you can play.',
+    '<b>Winning:</b> first to empty their hand scores the cards left in everyone else\'s hands: 8 = 50, J/Q/K = 10, A = 1, others face value.'],
+  fish:['2 players get 7 cards, 3–4 players get 5. The rest go in the <b>pond</b>.','<b>Your turn:</b> select a card on your phone (that\'s the number you\'re asking for), then tap a <b>player</b> on the tablet to ask them for it.',
+    'If they have any of that number, they all come to you – and you go again.','If not: <b>Go fish!</b> Tap the pond to draw. If you fish the number you asked for, go again. Otherwise it\'s the next player\'s turn.',
+    'Collect all 4 of a number to make a <b>book</b> – it is laid down automatically.','When all 13 books are made, <b>most books wins</b>.']
 };
+const HOWTO={
+  eights:'Select 1 card on your phone, then tap the <b>discard pile</b> to play it. Tap the <b>deck</b> to draw. After an 8, tap a suit.',
+  fish:'Select a card on your phone, then tap the <b>player</b> you want to ask. On "Go fish", tap the <b>pond</b>.',
+  gin:'Tap the <b>deck</b> or <b>discard</b> to draw. Select 1 card on your phone, then tap the <b>discard pile</b> – or <b>Knock</b>.'
+};
+const HOWTO_DEFAULT='Tap the <b>deck</b> or <b>discard</b> to draw. Select cards on your phone, then tap <b>Lay down</b> for a new meld, tap a <b>meld</b> to add to it, or tap the <b>discard pile</b> to throw away 1 card.';
 
 /* ---------------- app ---------------- */
 const $app=document.getElementById('app');
@@ -587,10 +696,11 @@ document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==
 
 /* ---------- screens ---------- */
 function rulesModal(){
-  if(!showRules||!room) return '';
-  return `<div class="modal" data-act="rules"><div class="box"><h2>${G(room).name} – rules</h2><ul>${RULES[room.game].map(x=>`<li>${x}</li>`).join('')}</ul>
-    <p class="muted">On the tablet: tap the <b>deck</b> or <b>discard</b> to draw · tap the <b>discard</b> again to throw away the card selected on your phone · tap a <b>meld</b> to add your selected cards · tap <b>Lay down</b> to put down a new meld.</p>
-    <button class="big">Got it</button></div></div>`;
+  if(!room) return '';
+  if(!showRules) return `<button class="rulestab" data-act="rules">📖 Rules</button>`;
+  return `<button class="rulestab open" data-act="rules">✕ Close</button><div class="drawer"><h2>📖 ${G(room).name}</h2><ul>${RULES[room.game].map(x=>`<li>${x}</li>`).join('')}</ul>
+    <h3>How to tap</h3><p>${HOWTO[room.game]||HOWTO_DEFAULT}</p>
+    <button class="big ghost" data-act="rules">Close rules</button></div>`;
 }
 function renderHome(){
   const pre=(new URLSearchParams(location.search).get('room')||'').toUpperCase();
@@ -637,6 +747,11 @@ function roundBanner(r){
   const g=G(r), lr=r.lastRound||{}, over=r.status==='gameover';
   let h='';
   if(lr.draw) h=`<h2>Hand is a draw</h2>`;
+  else if(g.fish){
+    const rows=lr.rows||{};
+    h=`<h2>🎉 ${esc(nameOf(r,lr.winner))} has the most books!</h2><table><tr><th></th><th>Books</th><th>Total</th></tr>
+      ${r.order.map(p=>`<tr><td><b>${esc(nameOf(r,p))}</b></td><td>${(rows[p]||{}).books||0}</td><td><b>${r.players[p].score}</b></td></tr>`).join('')}</table>`;
+  }
   else if(lr.gin){
     const x=lr.gin, opp=r.order.find(p=>p!==x.knocker);
     h=`<h2>${x.kind} ${esc(nameOf(r,lr.winner))} scores ${lr.total}</h2>
@@ -658,8 +773,10 @@ function roundBanner(r){
 
 function renderTable(){
   const r=room, g=G(r);
-  const chips=r.order.map((p,i)=>`<div class="pchip ${r.status==='playing'&&r.turn===i?'turn':''}">
+  const askable=g.fish&&r.status==='playing'&&r.phase==='ask'&&(r.sel[r.order[r.turn]]||[]).length===1;
+  const chips=r.order.map((p,i)=>`<div class="pchip ${r.status==='playing'&&r.turn===i?'turn':''} ${askable&&r.turn!==i?'ask':''}" ${g.fish&&r.status==='playing'&&r.turn!==i?`data-act="ask" data-p="${p}"`:''}>
       <div class="n">${esc(nameOf(r,p))}${r.opened[p]?' ✓':''}</div>
+      ${g.fish&&r.status!=='lobby'?`<div class="books">📚 ${(r.books[p]||[]).length} ${(r.books[p]||[]).join(' ')}</div>`:''}
       <div class="muted">${r.status==='lobby'?'ready':(r.hands[p].length+' cards')} · ${r.players[p].score} ${scoreLabel(r)}</div>
       ${r.status==='lobby'?`<button class="ghost" style="padding:4px 8px;margin-top:4px;font-size:12px" data-act="kick" data-p="${p}">remove</button>`:''}
     </div>`).join('');
@@ -673,7 +790,9 @@ function renderTable(){
     let turnbar='';
     if(playing){
       let sub;
-      if(drawPh) sub=`Tap the deck or the discard pile to draw${g.deep?' (any card in the pile)':''}`;
+      if(g.eights) sub=r.phase==='suit'?'Choose the new suit':(sel.length===1?'Tap the discard pile to play it – or tap the deck to draw':`Select a card on your phone – or tap the deck to draw${r.suit?' · Suit is '+SYM[r.suit]:''}`);
+      else if(g.fish) sub=r.phase==='fish'?`🐟 Go fish! Tap the pond`:(sel.length===1?`Tap a player to ask for ${rankOf(sel[0])}s`:'Select a card on your phone, then tap a player to ask');
+      else if(drawPh) sub=`Tap the deck or the discard pile to draw${g.deep?' (any card in the pile)':''}`;
       else if(g.gin) sub=sel.length===1?'Tap the discard pile to throw it away – or tap Knock':'Select 1 card on your phone to discard';
       else if(sel.length===1) sub='Tap the discard pile to throw it away, or a meld to add it';
       else if(sel.length>1) sub=`${sel.length} cards selected – tap Lay down, or tap a meld to add them`;
@@ -687,14 +806,24 @@ function renderTable(){
       ? `<div class="fan">${r.discard.map((c,i)=>cardHTML(c,{extra:`data-act="tapDiscard" data-i="${i}"`})).join('')}</div>`
       : (top?cardHTML(top):emptyHTML());
     const layGlow=playPh&&!g.gin&&(sel.length>=3||(needOpen&&staged.length>0));
+    let center;
+    if(g.fish){
+      center=`<div class="center"><button class="tap ${playing&&r.phase==='fish'?'glow':''}" data-act="tapStock" ${playing?'':'disabled'}>${r.stock.length?backHTML():emptyHTML()}<span>🐟 Pond · ${r.stock.length}</span></button></div>`;
+    } else if(g.eights){
+      center=`<div class="center">
+        <button class="tap ${playing&&r.phase==='play'&&!sel.length?'glow':''}" data-act="tapStock" ${playing?'':'disabled'}>${r.stock.length?backHTML():emptyHTML()}<span>Deck · ${r.stock.length}</span></button>
+        <button class="tap ${playing&&r.phase==='play'&&sel.length===1?'glow':''}" data-act="tapDiscard" ${playing?'':'disabled'}>${top?cardHTML(top):emptyHTML()}<span>Discard</span>${r.suit?`<span class="suitbadge" style="color:${r.suit==='H'||r.suit==='D'?'var(--red)':'#111'}">${SYM[r.suit]}</span>`:''}</button>
+        ${playing&&r.phase==='suit'?`<div><div style="text-align:center;font-weight:800;margin-bottom:8px">Choose a suit</div><div class="suits">${SUITS.map(x=>`<button data-act="suit" data-s="${x}" style="color:${x==='H'||x==='D'?'var(--red)':'#111'}">${SYM[x]}</button>`).join('')}</div></div>`:''}
+      </div>`;
+    }
     body=`${r.status!=='playing'?roundBanner(r):''}${turnbar}
-      <div class="center">
+      ${center||`<div class="center">
         <button class="tap ${drawPh?'glow':''}" data-act="tapStock" ${playing?'':'disabled'}>${r.stock.length?backHTML():emptyHTML()}<span>Deck · ${r.stock.length}</span></button>
         <button class="tap ${discardTap?'glow':''}" data-act="tapDiscard" ${playing?'':'disabled'}>${discardView}<span>Discard${g.deep&&drawPh?' – tap any card':''}</span></button>
         ${playing&&!g.gin?`<button class="lay ${layGlow?'glow':''}" data-act="tapLay">⬇ Lay down${needOpen?(g.contract?'<br><small>contract</small>':'<br><small>open (40+)</small>'):''}</button>`:''}
         ${playing&&g.gin?`<button class="lay ${playPh&&sel.length===1?'glow':''}" data-act="knock">✊ Knock</button>`:''}
-      </div>
-      ${g.gin?'':`<div class="meldsbig">${r.melds.length?r.melds.map((m,i)=>`<div class="meld ${playPh&&sel.length&&!needOpen?'glow':''}" data-act="tapMeld" data-i="${i}">${m.cards.map(c=>cardHTML(c)).join('')}<span class="who">${esc(nameOf(r,m.by))}</span></div>`).join(''):'<div class="muted">No melds on the table yet</div>'}</div>`}
+      </div>`}
+      ${g.gin||g.eights||g.fish?'':`<div class="meldsbig">${r.melds.length?r.melds.map((m,i)=>`<div class="meld ${playPh&&sel.length&&!needOpen?'glow':''}" data-act="tapMeld" data-i="${i}">${m.cards.map(c=>cardHTML(c)).join('')}<span class="who">${esc(nameOf(r,m.by))}</span></div>`).join(''):'<div class="muted">No melds on the table yet</div>'}</div>`}
       <div class="log">${r.log.map(l=>`<div>${esc(l)}</div>`).join('')}</div>`;
   }
   $app.innerHTML=`<div class="table">
@@ -729,7 +858,9 @@ function renderPlayer(){
     const lr=r.lastRound||{};
     status=r.status==='gameover'?`🏆 ${esc(nameOf(r,r.champion))} wins the game!`:(lr.draw?'Hand is a draw':lr.winner===pid?'🎉 You won the round!':`${esc(nameOf(r,lr.winner))} won the round`);
     small='Look at the table for the scores';
-  } else if(myTurn && r.phase==='draw'){ status='YOUR TURN'; small='Tap the deck or the discard pile on the table'; }
+  } else if(myTurn && g.eights){ status='YOUR TURN'; small=r.phase==='suit'?'Choose the new suit on the table':`Pick a card that matches${r.suit?' (suit is '+SYM[r.suit]+')':''}, then tap the discard pile. Or tap the deck to draw.`; }
+  else if(myTurn && g.fish){ status='YOUR TURN'; small=r.phase==='fish'?'🐟 Go fish! Tap the pond on the table':'Pick a card here, then tap the player you want to ask'; }
+  else if(myTurn && r.phase==='draw'){ status='YOUR TURN'; small='Tap the deck or the discard pile on the table'; }
   else if(myTurn){
     status='YOUR TURN';
     small=g.gin?'Pick 1 card, then tap Discard or Knock on the table'
@@ -739,6 +870,7 @@ function renderPlayer(){
 
   let info='';
   if(g.contract) info=`Contract: <b>${contractOf(r).label}</b>`;
+  if(g.fish) info=`📚 Books: <b>${(r.books[pid]||[]).length}</b> ${(r.books[pid]||[]).join(' ')}`;
   else if(g.open) info=r.opened[pid]?'Opened ✓':`Open with ${r.opts.open}+ points`;
   if(g.gin && playing){
     if(hand.length===11){ const b=ginBestDiscard(hand); info=`Best discard leaves deadwood <b>${b.pts}</b>${b.pts<=10?' – you can knock!':''}`; }
@@ -807,7 +939,9 @@ document.addEventListener('click',async e=>{
     case 'cfgOpt': act({type:'config',opt:el.dataset.k,val:el.dataset.v}); return;
     case 'start': case 'next': case 'newgame': act({type:a}); return;
     // --- tablet taps (act for the player whose turn it is) ---
-    case 'tapStock': if(room.status==='playing'){ if(room.phase!=='draw') return toast('Already drew – select a card on your phone and tap the discard pile'); act({type:'drawStock'},true); } return;
+    case 'ask': act({type:'ask',target:el.dataset.p},true); return;
+    case 'suit': act({type:'suit',suit:el.dataset.s},true); return;
+    case 'tapStock': if(room.status==='playing'){ if(G(room).eights||G(room).fish){ act({type:'drawStock'},true); return; } if(room.phase!=='draw') return toast('Already drew – select a card on your phone and tap the discard pile'); act({type:'drawStock'},true); } return;
     case 'tapDiscard':{
       if(room.status!=='playing'||busy) return;
       e.stopPropagation();
