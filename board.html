@@ -98,6 +98,37 @@
   .status.mine{background:var(--gold);color:#2a2000}
   .status small{display:block;font-weight:600;font-size:14px;margin-top:4px;opacity:.85}
   .rollbtn{font-size:30px;padding:30px;border-radius:24px}
+  /* yatzy */
+  .ydice{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  .ydie{width:var(--ds,64px);height:var(--ds,64px);font-size:calc(var(--ds,64px)*.95);line-height:1;padding:0;background:#fff;color:#222;border-radius:14px;display:flex;align-items:center;justify-content:center;border:4px solid transparent;transition:transform .15s;font-weight:400}
+  .ydie.blank{color:#bbb;font-size:calc(var(--ds,64px)*.5);font-weight:800}
+  .ydie.held{border-color:var(--gold);transform:translateY(-8px);box-shadow:0 0 14px rgba(245,197,66,.8)}
+  .ydie.shake{animation:yshake .45s}
+  @keyframes yshake{0%{transform:rotate(0)}25%{transform:rotate(-18deg) scale(.9)}50%{transform:rotate(14deg)}75%{transform:rotate(-8deg)}100%{transform:rotate(0)}}
+  .ysc{border-collapse:collapse;background:var(--panel);border-radius:14px;overflow:hidden;font-size:17px}
+  .ysc th,.ysc td{padding:5px 12px;border-bottom:1px solid rgba(255,255,255,.1);text-align:center;min-width:64px}
+  .ysc td:first-child,.ysc th:first-child{text-align:left;min-width:150px}
+  .ysc th.cur{background:rgba(245,197,66,.25)}
+  .ysc tr.sub td{font-weight:800;background:rgba(255,255,255,.07)}
+  .ysc td.opt{color:var(--gold);font-weight:800;cursor:pointer;background:rgba(245,197,66,.12)}
+  .ysc td.opt.zero{color:rgba(255,255,255,.45);font-weight:600}
+  .ypick{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .ypick button{padding:10px;font-size:15px;display:flex;justify-content:space-between}
+  .ypick button.zero{background:rgba(255,255,255,.13);color:#fff}
+  /* chess */
+  .cgrid{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);width:var(--bs);height:var(--bs);border:8px solid #4a3020;border-radius:6px}
+  .cgrid div{position:relative;display:flex;align-items:center;justify-content:center}
+  .cgrid .lt{background:#eed8b0} .cgrid .dk{background:#a97a52}
+  .cgrid .last{box-shadow:inset 0 0 0 999px rgba(245,197,66,.35)}
+  .cgrid .pk{box-shadow:inset 0 0 0 999px rgba(80,200,90,.45)}
+  .cgrid .chk{box-shadow:inset 0 0 calc(var(--bs)/22) calc(var(--bs)/80) #ff1a1a}
+  .cgrid .tgt::after{content:"";position:absolute;width:30%;height:30%;border-radius:50%;background:rgba(20,20,20,.35);pointer-events:none}
+  .cgrid .tgt.occ::after{width:84%;height:84%;background:none;border:calc(var(--bs)/110) solid rgba(20,20,20,.45);box-sizing:border-box}
+  .cp{font-size:calc(var(--bs)/10);line-height:1;font-family:"Segoe UI Symbol","Noto Sans Symbols2","DejaVu Sans",serif}
+  .cp.w{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 0 1px #000,0 3px 4px rgba(0,0,0,.5)}
+  .cp.b{color:#141414;text-shadow:0 0 2px rgba(255,255,255,.6),0 3px 4px rgba(0,0,0,.4)}
+  .coord{position:absolute;font-size:calc(var(--bs)/55);font-weight:800;color:rgba(0,0,0,.5)}
+  .capt{font-size:26px;min-height:30px;letter-spacing:-2px}
 </style>
 </head>
 <body>
@@ -115,7 +146,9 @@ const GAMES={
   connect4:{name:'Connect Four',blurb:'Drop discs – get 4 in a row.',min:2,max:2},
   draughts:{name:'Draughts',blurb:'Classic checkers. Jumps are compulsory.',min:2,max:2},
   battleships:{name:'Battleships',blurb:'Your fleet is hidden on your phone. Fire on the tablet.',min:2,max:2},
-  tiles:{name:'Tile Rummy',blurb:'Number tiles in 4 colours. Build runs and groups, rearrange the table. Open with 30.',min:2,max:4}
+  tiles:{name:'Tile Rummy',blurb:'Number tiles in 4 colours. Build runs and groups, rearrange the table. Open with 30.',min:2,max:4},
+  yatzy:{name:'Yatzy',blurb:'Roll and hold 5 dice on your phone. Fill the scorecard on the tablet.',min:1,max:4},
+  chess:{name:'Chess',blurb:'The classic. Tap a piece, then a dot. White goes first.',min:2,max:2}
 };
 const COLORS=['#e23b3b','#2fae4e','#f2c230','#2f74e0'];
 const CNAMES=['Red','Green','Yellow','Blue'];
@@ -192,6 +225,8 @@ function init(r){
   if(r.game==='connect4'){ s.g='.'.repeat(42); }
   if(r.game==='draughts'){ s.b=dInit(); s.lock=-1; }
   if(r.game==='tiles'){ tilesInit(r); }
+  if(r.game==='yatzy'){ s.sc={}; r.order.forEach(p=>s.sc[p]={}); s.yd=[0,0,0,0,0]; s.held='00000'; s.rolls=0; s.rollN=0; }
+  if(r.game==='chess'){ s.b=CINIT; s.cr='KQkq'; s.ep=-1; s.hm=0; s.capW=''; s.capB=''; }
   if(r.game==='battleships'){ s.ships={}; s.shots={}; s.ready={}; r.order.forEach(p=>{s.ships[p]=randomFleet(); s.shots[p]='.'.repeat(100); s.ready[p]=false;}); s.phase='setup'; }
   addLog(r,`${g.name} started. ${nameOf(r,r.order[0])} goes first.`);
 }
@@ -240,6 +275,8 @@ function apply(r,pid,a){
   if(r.order[r.turn]!==pid) throw new Error(`It's ${nameOf(r,r.order[r.turn])}'s turn`);
   const s=r.s, me=nameOf(r,pid);
   if(r.game==='tiles') return tilesApply(r,pid,a);
+  if(r.game==='yatzy') return yatzyApply(r,pid,a);
+  if(r.game==='chess') return chessApply(r,pid,a);
   switch(a.type){
     case 'roll':{
       if(r.game==='snakes'){
@@ -415,6 +452,129 @@ function tilesApply(r,pid,a){
   }
   throw new Error('Unknown move');
 }
+// ---- Yatzy ----
+const YCATS=[['ones','Ones'],['twos','Twos'],['threes','Threes'],['fours','Fours'],['fives','Fives'],['sixes','Sixes'],
+  ['pair','One pair'],['twopair','Two pairs'],['three','Three of a kind'],['four','Four of a kind'],
+  ['small','Small straight'],['large','Large straight'],['full','Full house'],['chance','Chance'],['yatzy','Yatzy']];
+function yScore(k,d){
+  const cnt=[0,0,0,0,0,0,0]; d.forEach(v=>cnt[v]++); const sum=d.reduce((a,b)=>a+b,0);
+  const ki=YCATS.findIndex(x=>x[0]===k); if(ki>=0&&ki<6) return (ki+1)*cnt[ki+1];
+  const top=n=>{ for(let v=6;v>=1;v--) if(cnt[v]>=n) return v; return 0; };
+  switch(k){
+    case 'pair': return 2*top(2);
+    case 'three': return 3*top(3);
+    case 'four': return 4*top(4);
+    case 'twopair':{ const ps=[6,5,4,3,2,1].filter(v=>cnt[v]>=2); return ps.length>=2?2*ps[0]+2*ps[1]:0; }
+    case 'small': return [1,2,3,4,5].every(v=>cnt[v]===1)?15:0;
+    case 'large': return [2,3,4,5,6].every(v=>cnt[v]===1)?20:0;
+    case 'full': return cnt.includes(3)&&cnt.includes(2)?sum:0;
+    case 'chance': return sum;
+    case 'yatzy': return cnt.includes(5)?50:0;
+  }
+  return 0;
+}
+function yTotals(sc){ sc=sc||{}; const up=YCATS.slice(0,6).reduce((a,[k])=>a+(sc[k]||0),0), bonus=up>=63?50:0;
+  return {up,bonus,total:up+bonus+YCATS.slice(6).reduce((a,[k])=>a+(sc[k]||0),0)}; }
+function yNorm(r){ const s=r.s; s.sc=s.sc||{}; r.order.forEach(p=>s.sc[p]=s.sc[p]||{}); s.yd=s.yd||[0,0,0,0,0]; s.held=s.held||'00000'; s.rolls=s.rolls||0; }
+function yatzyApply(r,pid,a){
+  const s=r.s; yNorm(r); const me=nameOf(r,pid);
+  switch(a.type){
+    case 'yroll':
+      if(s.rolls>=3) throw new Error('No rolls left – pick a box to score');
+      s.yd=s.yd.map((v,i)=>s.rolls&&s.held[i]==='1'?v:roll6()); s.rolls++; s.rollN=(s.rollN||0)+1; return r;
+    case 'yhold':
+      if(!s.rolls) throw new Error('Roll first');
+      if(s.rolls>=3) throw new Error('No rolls left – pick a box to score');
+      s.held=setCh(s.held,a.i,s.held[a.i]==='1'?'0':'1'); return r;
+    case 'yscore':{
+      if(!s.rolls) throw new Error(`${me}: roll the dice on your phone first`);
+      const cat=YCATS.find(x=>x[0]===a.k); if(!cat) throw new Error('Unknown box');
+      if(s.sc[pid][a.k]!=null) throw new Error('That box is already used');
+      const v=yScore(a.k,s.yd); s.sc[pid][a.k]=v;
+      addLog(r,`${me}: ${cat[1]} – ${v} point${v===1?'':'s'}${a.k==='yatzy'&&v?' 🎉 YATZY!':''}`);
+      s.yd=[0,0,0,0,0]; s.held='00000'; s.rolls=0;
+      if(r.order.every(p=>YCATS.every(([k])=>s.sc[p][k]!=null))){
+        const tots=r.order.map(p=>yTotals(s.sc[p]).total), best=Math.max(...tots), top=r.order.filter((p,i)=>tots[i]===best);
+        if(top.length===1) win(r,top[0],`🏆 ${nameOf(r,top[0])} wins with ${best} points!`);
+        else { r.status='over'; r.winner=null; addLog(r,`It's a tie on ${best} points!`); }
+        return r;
+      }
+      nextTurn(r); return r; }
+  }
+  throw new Error('Unknown move');
+}
+// ---- Chess: 64-char board, index 0 = a8. Uppercase = White (moves up), lowercase = Black ----
+const CINIT='rnbqkbnrpppppppp'+'.'.repeat(32)+'PPPPPPPPRNBQKBNR';
+const cSide=ch=>!ch||ch==='.'?null:ch===ch.toUpperCase()?'w':'b';
+const N8=[[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]], K8=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+const RD=[[-1,0],[1,0],[0,-1],[0,1]], BD=[[-1,-1],[-1,1],[1,-1],[1,1]];
+const sqName=i=>'abcdefgh'[i&7]+(8-(i>>3));
+function cAttacked(b,sq,by){
+  const r=sq>>3,c=sq&7, at=(rr,cc)=>rr>=0&&rr<8&&cc>=0&&cc<8?b[rr*8+cc]:null, W=by==='w', P=x=>W?x.toUpperCase():x;
+  const pr=W?r+1:r-1; if(at(pr,c-1)===P('p')||at(pr,c+1)===P('p')) return true;
+  if(N8.some(([dr,dc])=>at(r+dr,c+dc)===P('n'))) return true;
+  if(K8.some(([dr,dc])=>at(r+dr,c+dc)===P('k'))) return true;
+  const slide=(dirs,set)=>dirs.some(([dr,dc])=>{ let rr=r+dr,cc=c+dc; while(rr>=0&&rr<8&&cc>=0&&cc<8){ const ch=b[rr*8+cc]; if(ch!=='.') return set.includes(ch); rr+=dr; cc+=dc; } return false; });
+  return slide(RD,[P('r'),P('q')])||slide(BD,[P('b'),P('q')]);
+}
+function cPseudo(s,side){
+  const b=s.b, mv=[], up=side==='w'?-1:1, opp=side==='w'?'b':'w', last=side==='w'?0:7;
+  for(let i=0;i<64;i++){ const ch=b[i]; if(cSide(ch)!==side) continue; const r=i>>3,c=i&7,t=ch.toLowerCase();
+    const add=(rr,cc)=>{ if(rr<0||rr>7||cc<0||cc>7) return false; const j=rr*8+cc; if(cSide(b[j])===side) return false; mv.push([i,j,'']); return b[j]==='.'; };
+    if(t==='p'){ const r1=r+up;
+      if(b[r1*8+c]==='.'){ mv.push([i,r1*8+c,r1===last?'p':'']); if(r===(side==='w'?6:1)&&b[(r+2*up)*8+c]==='.') mv.push([i,(r+2*up)*8+c,'d']); }
+      for(const dc of [-1,1]){ const cc=c+dc; if(cc<0||cc>7) continue; const j=r1*8+cc;
+        if(cSide(b[j])===opp) mv.push([i,j,r1===last?'p':'']); else if(j===s.ep) mv.push([i,j,'e']); } }
+    else if(t==='n') N8.forEach(([dr,dc])=>add(r+dr,c+dc));
+    else if(t==='k'){ K8.forEach(([dr,dc])=>add(r+dr,c+dc));
+      const cr=s.cr||'', home=side==='w'?60:4, R=side==='w'?'R':'r';
+      if(i===home&&!cAttacked(b,i,opp)){
+        if(cr.includes(side==='w'?'K':'k')&&b[i+1]==='.'&&b[i+2]==='.'&&b[i+3]===R&&!cAttacked(b,i+1,opp)&&!cAttacked(b,i+2,opp)) mv.push([i,i+2,'k']);
+        if(cr.includes(side==='w'?'Q':'q')&&b[i-1]==='.'&&b[i-2]==='.'&&b[i-3]==='.'&&b[i-4]===R&&!cAttacked(b,i-1,opp)&&!cAttacked(b,i-2,opp)) mv.push([i,i-2,'q']);
+      } }
+    else { const dirs=t==='r'?RD:t==='b'?BD:[...RD,...BD]; for(const [dr,dc] of dirs){ let k=1; while(add(r+dr*k,c+dc*k)) k++; } }
+  }
+  return mv;
+}
+function cMake(s,[f,t,fl]){
+  let b=s.b; const ch=b[f], side=cSide(ch); let cap=b[t];
+  b=setCh(setCh(b,f,'.'),t,fl==='p'?(side==='w'?'Q':'q'):ch);
+  if(fl==='e'){ const cs=t+(side==='w'?8:-8); cap=b[cs]; b=setCh(b,cs,'.'); }
+  if(fl==='k'){ const rk=b[t+1]; b=setCh(setCh(b,t+1,'.'),t-1,rk); }
+  if(fl==='q'){ const rk=b[t-2]; b=setCh(setCh(b,t-2,'.'),t+1,rk); }
+  let cr=s.cr||'';
+  for(const sq of [f,t]){ if(sq===60) cr=cr.replace(/[KQ]/g,''); if(sq===4) cr=cr.replace(/[kq]/g,'');
+    if(sq===63) cr=cr.replace('K',''); if(sq===56) cr=cr.replace('Q',''); if(sq===7) cr=cr.replace('k',''); if(sq===0) cr=cr.replace('q',''); }
+  return {b,cr,ep:fl==='d'?(f+t)/2:-1,cap:cap==='.'?'':cap};
+}
+function cLegal(s,side){ const opp=side==='w'?'b':'w', K=side==='w'?'K':'k';
+  return cPseudo(s,side).filter(m=>{ const n=cMake(s,m); return !cAttacked(n.b,n.b.indexOf(K),opp); }); }
+function cInCheck(s,side){ return cAttacked(s.b,s.b.indexOf(side==='w'?'K':'k'),side==='w'?'b':'w'); }
+function cDraw(r,why){ r.status='over'; r.winner=null; addLog(r,`🤝 Draw – ${why}.`); }
+function chessApply(r,pid,a){
+  const s=r.s, me=nameOf(r,pid), side=r.turn===0?'w':'b', opp=side==='w'?'b':'w';
+  switch(a.type){
+    case 'cdraw': cDraw(r,'agreed by both players'); return r;
+    case 'cmove':{
+      const legal=cLegal(s,side), m=legal.find(x=>x[0]===a.from&&x[1]===a.to);
+      if(!m) throw new Error(cInCheck(s,side)?'Your king is in check – you must get out of check':"That move isn't allowed");
+      const piece=s.b[a.from], n=cMake(s,m);
+      s.b=n.b; s.cr=n.cr; s.ep=n.ep; s.last=[a.from,a.to];
+      if(n.cap){ if(side==='w') s.capW=(s.capW||'')+n.cap; else s.capB=(s.capB||'')+n.cap; }
+      s.hm=piece.toLowerCase()==='p'||n.cap?0:(s.hm||0)+1;
+      let txt=m[2]==='k'?'castled short':m[2]==='q'?'castled long':`${sqName(a.from)}${n.cap?'×':'→'}${sqName(a.to)}`;
+      if(m[2]==='p') txt+=' – promoted to a queen 👑';
+      nextTurn(r);
+      const chk=cInCheck(s,opp), replies=cLegal(s,opp);
+      if(!replies.length){ if(chk) win(r,pid,`♚ ${me}: ${txt} – CHECKMATE! ${me} wins!`); else { addLog(r,`${me}: ${txt}`); cDraw(r,'stalemate'); } return r; }
+      addLog(r,`${me}: ${txt}${chk?' – CHECK!':''}`);
+      const rest=s.b.replace(/[.kK]/g,'');
+      if(!rest||(rest.length===1&&/[bnBN]/.test(rest))) cDraw(r,'not enough pieces left to checkmate');
+      else if(s.hm>=100) cDraw(r,'50 moves with no capture or pawn move');
+      return r; }
+  }
+  throw new Error('Unknown move');
+}
 // LOGIC-END
 
 const RULES={
@@ -429,6 +589,19 @@ const RULES={
     '<b>How to play on the tablet:</b> select tiles on your phone and/or tap tiles on the table, then tap <b>＋</b> on a set to add them, or <b>New set</b>. Tap <b>✓ Done</b> to end your turn.',
     'Can\'t or don\'t want to play? Tap <b>Draw tile</b>. <b>Undo turn</b> puts everything back.',
     'First to empty their rack wins the round and scores everyone else\'s leftover tiles (joker = 30). Others lose their leftover points.'],
+  yatzy:['5 dice, 15 boxes on the scorecard. Everyone gets 15 turns.',
+    'On your turn tap <b>Roll</b> on your phone. Tap dice to <b>hold</b> them (gold), then roll the rest again. You get up to <b>3 rolls</b>.',
+    'Then pick a box: tap a <b>gold number</b> on the tablet scorecard (or the list on your phone). Every turn you must fill one box – if nothing fits you score 0 in a box of your choice.',
+    '<b>Ones–Sixes:</b> add up only that number. Get <b>63+</b> in the top section for a <b>50 bonus</b> (that\'s three of each).',
+    '<b>One pair / Two pairs / Three / Four of a kind:</b> add up those dice. <b>Small straight</b> 1-2-3-4-5 = 15. <b>Large straight</b> 2-3-4-5-6 = 20.',
+    '<b>Full house:</b> three of one + two of another = total of all dice. <b>Chance:</b> any dice, add them all. <b>Yatzy:</b> all five the same = 50.',
+    'Highest total after all boxes are filled wins.'],
+  chess:['White goes first (shown as the first player). Players take turns moving one piece.',
+    'On the tablet, tap one of your pieces – dots show where it can go – then tap a dot. Tap the piece again to change your mind.',
+    '♚ King: 1 square any way. ♛ Queen: any distance straight or diagonal. ♜ Rook: straight. ♝ Bishop: diagonal. ♞ Knight: L-shape, jumps over pieces. ♟ Pawn: 1 forward (2 on its first move), captures diagonally.',
+    '<b>Castling:</b> tap your king and move it 2 squares towards a rook (neither has moved, nothing between, not through check). <b>En passant</b> and <b>promotion</b> work too – pawns reaching the far side become a queen.',
+    'Your king may never be left in <b>check</b> (red glow). <b>Checkmate</b> – no way out of check – wins.',
+    'Draw by stalemate, not enough pieces, 50 moves without a capture or pawn move, or tap <b>Agree draw</b> on the tablet (twice).'],
   battleships:['Your fleet is on <b>your phone</b> – keep it hidden! Tap <b>Shuffle</b> until you like the layout, then <b>Ready</b>.','Fleet: Carrier 5, Battleship 4, Cruiser 3, Submarine 3, Destroyer 2.','On your turn, tap a square on the <b>other player\'s grid</b> on the tablet to fire.','Red = hit, dot = miss. Sunk ships turn dark red.','Sink the whole enemy fleet to win.']
 };
 
@@ -597,6 +770,43 @@ function tilesView(r){
       <button data-act="tDone" style="background:#2fae4e;color:#fff">✓ Done</button></div><div class="muted" style="text-align:center">${info}</div>`:'';
   return `<div class="tilestable" style="--tw:${tw}px">${ctrl}<div class="tsets">${sets||'<div class="muted">The table is empty – the first player to open puts sets here.</div>'}</div></div>`;
 }
+let cPick=-1, yLastRoll=null, cDrawArmed=0;
+const CGLYPH={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
+const cGlyph=ch=>CGLYPH[ch.toLowerCase()]+'\uFE0E';
+function yDice(r,{phone=false,anim=false}={}){
+  const s=r.s, myTurn=r.status==='playing'&&r.order[r.turn]===pid, canHold=phone&&myTurn&&s.rolls>0&&s.rolls<3;
+  return `<div class="ydice">${s.yd.map((v,i)=>{ const held=s.rolls&&s.held[i]==='1', cls=`ydie ${v?'':'blank'} ${held?'held':''} ${anim&&!held&&v?'shake':''}`;
+    return phone?`<button class="${cls}" data-act="yhold" data-i="${i}" ${canHold?'':'disabled'} style="opacity:1">${v?DICE[v]:'?'}</button>`:`<div class="${cls}">${v?DICE[v]:'?'}</div>`; }).join('')}</div>`;
+}
+function yatzyView(r){
+  const s=r.s; yNorm(r); const cur=r.order[r.turn], playing=r.status==='playing', can=playing&&s.rolls>0;
+  const anim=playing&&s.rollN!==yLastRoll; yLastRoll=s.rollN;
+  const cell=(p,k)=>{ const v=s.sc[p][k]; if(v!=null) return `<td>${v}</td>`;
+    if(can&&p===cur){ const x=yScore(k,s.yd); return `<td class="opt ${x?'':'zero'}" data-act="yscore" data-k="${k}">${x}</td>`; } return '<td></td>'; };
+  let rows='';
+  YCATS.forEach(([k,label],i)=>{ rows+=`<tr><td>${label}</td>${r.order.map(p=>cell(p,k)).join('')}</tr>`;
+    if(i===5) rows+=`<tr class="sub"><td>Sum (63 for bonus)</td>${r.order.map(p=>`<td>${yTotals(s.sc[p]).up}</td>`).join('')}</tr><tr class="sub"><td>Bonus</td>${r.order.map(p=>`<td>${yTotals(s.sc[p]).bonus||''}</td>`).join('')}</tr>`; });
+  rows+=`<tr class="sub"><td>TOTAL</td>${r.order.map(p=>`<td style="color:var(--gold);font-size:20px">${yTotals(s.sc[p]).total}</td>`).join('')}</tr>`;
+  const ds=window.innerWidth>900?84:60;
+  return `<div style="display:flex;flex-direction:column;gap:12px;align-items:center">
+    <div style="--ds:${ds}px">${yDice(r,{anim})}</div>
+    <div class="muted">${playing?`Roll ${s.rolls} of 3${s.rolls?' · tap a gold number to score':''}`:''}</div>
+    <table class="ysc"><tr><th></th>${r.order.map(p=>`<th class="${playing&&p===cur?'cur':''}">${esc(nameOf(r,p))}</th>`).join('')}</tr>${rows}</table></div>`;
+}
+function chessView(r){
+  const bs=bsize(40), s=r.s, side=r.turn===0?'w':'b', playing=r.status==='playing';
+  if(cPick>=0&&(!playing||cSide(s.b[cPick])!==side)) cPick=-1;
+  const legal=playing?cLegal(s,side):[], tg=new Set(legal.filter(m=>m[0]===cPick).map(m=>m[1]));
+  const kSq=s.b.indexOf(side==='w'?'K':'k'), chk=playing&&cInCheck(s,side), last=new Set(s.last||[]);
+  let cells='';
+  for(let i=0;i<64;i++){ const rr=i>>3,c=i&7,ch=s.b[i];
+    const cls=[(rr+c)%2?'dk':'lt', last.has(i)?'last':'', i===cPick?'pk':'', chk&&i===kSq?'chk':'', tg.has(i)?'tgt':'', tg.has(i)&&ch!=='.'?'occ':''].join(' ');
+    const coord=(c===0?`<span class="coord" style="left:3px;top:2px">${8-rr}</span>`:'')+(rr===7?`<span class="coord" style="right:4px;bottom:1px">${'abcdefgh'[c]}</span>`:'');
+    cells+=`<div class="${cls}" data-act="csq" data-i="${i}">${coord}${ch==='.'?'':`<span class="cp ${cSide(ch)}">${cGlyph(ch)}</span>`}</div>`; }
+  const capt=(str,col)=>`<div class="capt"><span class="cp ${col}" style="font-size:26px">${[...(str||'')].sort((a,b)=>'qrbnp'.indexOf(a.toLowerCase())-'qrbnp'.indexOf(b.toLowerCase())).map(cGlyph).join('')}</span></div>`;
+  return `<div style="display:flex;flex-direction:column;gap:6px;align-items:center">${capt(s.capB,'w')}<div class="cgrid" style="--bs:${bs}px">${cells}</div>${capt(s.capW,'b')}
+    ${playing?`<button class="ghost" data-act="cdraw" style="padding:8px 14px">🤝 Agree draw</button>`:''}</div>`;
+}
 function turnHint(r){
   const cur=r.order[r.turn], s=r.s;
   switch(r.game){
@@ -605,22 +815,24 @@ function turnHint(r){
     case 'connect4': return 'Tap a column to drop your disc';
     case 'draughts': return r.s.lock>=0?'Keep jumping!':'Tap a piece, then a gold dot';
     case 'tiles': return s.opened&&s.opened[cur]?'Select tiles on your phone (or tap table tiles), then ＋ a set or New set. ✓ Done when finished.':'Open with 30+ points: select tiles on your phone, tap New set for each set, then ✓ Done';
+    case 'yatzy': return s.rolls?`Roll ${s.rolls}/3 – hold dice and roll on your phone, or tap a gold number to score`:'Tap Roll on your phone';
+    case 'chess': return (cInCheck(s,r.turn===0?'w':'b')?'CHECK! ':'')+'Tap a piece, then a dot';
     case 'battleships': return s.phase==='setup'?'Place fleets on your phones':`Fire at ${esc(nameOf(r,r.order.find(p=>p!==cur)))}'s waters`;
   }
   return '';
 }
 function renderTable(){
   const r=room, g=GAMES[r.game];
-  const chips=r.order.map((p,i)=>`<div class="pchip ${r.status==='playing'&&r.turn===i?'turn':''}"><span class="dot" style="background:${r.game==='connect4'?(i?COLORS[2]:COLORS[0]):r.game==='draughts'?(i?'#f4f1e8':'#d12d2d'):colorOf(r,p)}"></span>
-    <div><b>${esc(nameOf(r,p))}</b><div class="muted">${r.game==='tiles'?`${r.status!=='lobby'&&r.s.racks?r.s.racks[p].length+' tiles · ':''}${r.players[p].score||0} pts`:`${r.players[p].wins||0} win${r.players[p].wins===1?'':'s'}`}</div></div>
+  const chips=r.order.map((p,i)=>`<div class="pchip ${r.status==='playing'&&r.turn===i?'turn':''}"><span class="dot" style="background:${r.game==='connect4'?(i?COLORS[2]:COLORS[0]):r.game==='draughts'?(i?'#f4f1e8':'#d12d2d'):r.game==='chess'?(i?'#141414':'#fff'):colorOf(r,p)}"></span>
+    <div><b>${esc(nameOf(r,p))}</b><div class="muted">${r.game==='yatzy'&&r.status!=='lobby'&&r.s.sc?`${yTotals(r.s.sc[p]).total} pts · ${r.players[p].wins||0} wins`:r.game==='tiles'?`${r.status!=='lobby'&&r.s.racks?r.s.racks[p].length+' tiles · ':''}${r.players[p].score||0} pts`:`${r.players[p].wins||0} win${r.players[p].wins===1?'':'s'}`}</div></div>
     ${r.status==='lobby'?`<button class="ghost" style="padding:4px 8px;font-size:12px" data-act="kick" data-p="${p}">✕</button>`:''}</div>`).join('');
   let body='';
   if(r.status==='lobby') body=lobbyHTML(r);
   else {
     const cur=r.order[r.turn];
-    const view={snakes:snakesView,ludo:ludoView,connect4:c4View,draughts:draughtsView,battleships:bsView,tiles:tilesView}[r.game](r);
+    const view={snakes:snakesView,ludo:ludoView,connect4:c4View,draughts:draughtsView,battleships:bsView,tiles:tilesView,yatzy:yatzyView,chess:chessView}[r.game](r);
     const banner=r.status==='over'?`<div class="banner"><h2>${r.winner?`🏆 ${esc(nameOf(r,r.winner))} wins!`:'Game over'}</h2><div class="row"><button class="alt" data-act="start">Play again</button><button class="ghost" style="color:#2a2000;background:rgba(0,0,0,.1)" data-act="lobby">Choose another game</button></div></div>`
-      :`<div class="turnbar"><span class="dot" style="display:inline-block;vertical-align:middle;background:${r.game==='connect4'?(r.turn?COLORS[2]:COLORS[0]):r.game==='draughts'?(r.turn?'#f4f1e8':'#d12d2d'):colorOf(r,cur)}"></span> ${esc(nameOf(r,cur))}'s turn<small>${turnHint(r)}</small></div>`;
+      :`<div class="turnbar"><span class="dot" style="display:inline-block;vertical-align:middle;background:${r.game==='connect4'?(r.turn?COLORS[2]:COLORS[0]):r.game==='draughts'?(r.turn?'#f4f1e8':'#d12d2d'):r.game==='chess'?(r.turn?'#141414':'#fff'):colorOf(r,cur)}"></span> ${esc(nameOf(r,cur))}'s turn<small>${turnHint(r)}</small></div>`;
     const dice=(r.game==='snakes'||r.game==='ludo')&&r.s.dice?`<div class="die">${DICE[r.s.dice]}</div>`:'';
     body=`${banner}<div class="stage">${view}<div class="side">${dice}<div class="log">${r.log.map(l=>`<div>${esc(l)}</div>`).join('')}</div></div></div>`;
   }
@@ -633,8 +845,8 @@ function renderPlayer(){
   const r=room, g=GAMES[r.game];
   if(!r.players[pid]){ $app.innerHTML=`<div class="wrap"><div class="panel"><h2>You're not on this board</h2><button class="big" data-act="home">Back</button></div></div>`; return; }
   const me=nameOf(r,pid), idx=r.order.indexOf(pid);
-  const myColor=r.game==='connect4'?(idx?COLORS[2]:COLORS[0]):r.game==='draughts'?(idx?'#f4f1e8':'#d12d2d'):colorOf(r,pid);
-  const myColorName=r.game==='connect4'?(idx?'Yellow':'Red'):r.game==='draughts'?(idx?'White':'Red'):CNAMES[seatOf(r,pid)];
+  const myColor=r.game==='connect4'?(idx?COLORS[2]:COLORS[0]):r.game==='draughts'?(idx?'#f4f1e8':'#d12d2d'):r.game==='chess'?(idx?'#141414':'#fff'):colorOf(r,pid);
+  const myColorName=r.game==='connect4'?(idx?'Yellow':'Red'):r.game==='draughts'?(idx?'White':'Red'):r.game==='chess'?(idx?'Black':'White'):CNAMES[seatOf(r,pid)];
   if(r.status==='lobby'){
     $app.innerHTML=`<div class="wrap"><div class="panel" style="text-align:center"><h2>Hi ${esc(me)} 👋</h2><p>Room <b style="color:var(--gold)">${code}</b> · <b>${esc(g.name)}</b></p>
       <p class="muted">Waiting for the board to start…</p><p>${r.order.map(p=>esc(nameOf(r,p))).join(' · ')}</p><button class="ghost" data-act="leave">Leave</button></div></div>${rulesTab()}`; return;
@@ -658,6 +870,18 @@ function renderPlayer(){
     controls=`<div class="rack" style="--tw:${tw}px">${sorted.map(t=>tileHTML(t,{cls:sel.has(t)?'tsel':'',attrs:`data-act="rsel" data-id="${t}"`})).join('')||'<span>Empty!</span>'}</div>
       <div class="row"><button class="ghost" data-act="tSort">Sort: ${tSortMode==='colour'?'colour':'number'}</button><button class="ghost" data-act="rClear" ${sel.size?'':'disabled'}>Clear</button></div>
       <div class="muted" style="text-align:center">${rack.length} tiles · ${s.opened[pid]?'Opened ✓':'Not opened yet (need 30)'} · ${r.players[pid].score||0} pts · ${sel.size} selected</div>`;
+  } else if(r.game==='yatzy'){
+    const s=r.s; yNorm(r); const ds=Math.min(Math.floor((window.innerWidth-80)/5),76);
+    small=myTurn?(!s.rolls?'Tap Roll!':s.rolls<3?'Tap dice to hold them, roll again – or pick a score':'Pick a box to score'):'';
+    const open=YCATS.filter(([k])=>s.sc[pid][k]==null);
+    controls=`<div style="--ds:${ds}px;padding-top:8px">${yDice(r,{phone:true})}</div>
+      <button class="rollbtn" data-act="yroll" ${myTurn&&s.rolls<3?'':'disabled'}>🎲 Roll${myTurn?` (${3-s.rolls} left)`:''}</button>
+      ${myTurn&&s.rolls?`<div class="ypick">${open.map(([k,l])=>{ const v=yScore(k,s.yd); return `<button class="${v?'':'zero'}" data-act="ypick" data-k="${k}"><span>${l}</span><b>${v}</b></button>`; }).join('')}</div>`:''}
+      <div class="muted" style="text-align:center">Your total: <b>${yTotals(s.sc[pid]).total}</b> · ${open.length} boxes left</div>`;
+  } else if(r.game==='chess'){
+    const s=r.s, mine=idx?s.capB:s.capW;
+    small=myTurn?(cInCheck(s,idx?'b':'w')?'You are in CHECK! Move on the tablet':'Make your move on the tablet'):'';
+    controls=`<div class="panel" style="text-align:center">You have captured:<div class="capt"><span class="cp ${idx?'w':'b'}" style="font-size:30px">${[...(mine||'')].map(cGlyph).join('')||'–'}</span></div></div>`;
   } else if(r.game==='battleships'){
     const s=r.s, gs=Math.min(window.innerWidth-24,420);
     if(s.phase==='setup'){
@@ -698,7 +922,7 @@ document.addEventListener('click',async e=>{
     case 'kick': act({type:'kick',pid:el.dataset.p}); return;
     case 'fs': try{ document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen(); }catch{} return;
     case 'cfg': act({type:'config',game:el.dataset.g}); return;
-    case 'start': dPick=-1; act({type:'start'}); return;
+    case 'start': dPick=-1; cPick=-1; act({type:'start'}); return;
     case 'lobby': act({type:'lobby'}); return;
     case 'roll': if(navigator.vibrate) try{navigator.vibrate(60);}catch{} act({type:'roll'}); return;
     case 'resign': if(Date.now()-resignArmed>3000){ resignArmed=Date.now(); return toast('Tap Resign again to confirm'); } act({type:'resign'}); return;
@@ -719,6 +943,18 @@ document.addEventListener('click',async e=>{
       FB.set(FB.ref(db,`rooms/b_${code}/s/sel/${pid}`),[...cur]); return; }
     case 'rClear': FB.set(FB.ref(db,`rooms/b_${code}/s/sel/${pid}`),null); return;
     case 'tSort': tSortMode=tSortMode==='colour'?'number':'colour'; LS.set('tileSort',tSortMode); render(); return;
+    case 'yroll': if(navigator.vibrate) try{navigator.vibrate(60);}catch{} act({type:'yroll'}); return;
+    case 'yhold': act({type:'yhold',i:+el.dataset.i}); return;
+    case 'ypick': act({type:'yscore',k:el.dataset.k}); return;
+    case 'yscore': act({type:'yscore',k:el.dataset.k},true); return;
+    case 'cdraw': if(Date.now()-cDrawArmed>3000){ cDrawArmed=Date.now(); return toast('Both players agree? Tap Agree draw again'); } act({type:'cdraw'},true); return;
+    case 'csq':{
+      if(room.status!=='playing'||room.game!=='chess') return;
+      const i=+el.dataset.i, side=room.turn===0?'w':'b';
+      if(cSide(room.s.b[i])===side){ cPick=cPick===i?-1:i; render(); return; }
+      if(cPick>=0){ const from=cPick; if(await act({type:'cmove',from,to:i},true)) cPick=-1; render(); }
+      return;
+    }
     case 'dsq':{
       if(room.status!=='playing') return;
       const i=+el.dataset.i, side=room.turn===0?'r':'w', ch=room.s.b[i];
