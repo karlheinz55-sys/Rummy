@@ -48,6 +48,22 @@
   .drawer h3{color:var(--gold);margin:14px 0 4px}
   #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(120px);background:#222;padding:12px 18px;border-radius:12px;transition:transform .25s;z-index:30;text-align:center;max-width:90vw}
   #toast.show{transform:translateX(-50%) translateY(0)}
+  /* Code Breaker */
+  .cb{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:6px}
+  .cbrow{display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:12px;background:rgba(0,0,0,.15)}
+  .cbrow.cur{background:rgba(245,197,66,.18);box-shadow:0 0 0 2px var(--gold)}
+  .cbrow .n{width:20px;font-size:12px;opacity:.6;text-align:right}
+  .cbpegs{display:flex;gap:6px;flex:1}
+  .peg{width:var(--p);height:var(--p);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:calc(var(--p)*.45);color:rgba(0,0,0,.55);
+    box-shadow:inset 0 -3px 0 rgba(0,0,0,.25),0 1px 3px rgba(0,0,0,.4);flex:0 0 auto}
+  .peg.empty{background:rgba(0,0,0,.3);box-shadow:inset 0 2px 4px rgba(0,0,0,.5)}
+  .fb{display:grid;grid-template-columns:repeat(3,calc(var(--p)*.3));gap:3px}
+  .pin{width:calc(var(--p)*.3);height:calc(var(--p)*.3);border-radius:50%;background:rgba(0,0,0,.35)}
+  .pin.b{background:var(--gold)} .pin.w{background:#fff}
+  .cbpal{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:8px 0}
+  .cbpal .peg{--p:min(48px,10vw);cursor:pointer}
+  .cbact{display:flex;gap:8px}
+  .cbact button{flex:1;padding:12px;font-size:16px}
 </style>
 </head>
 <body>
@@ -69,11 +85,15 @@ const isRed=s=>s==='H'||s==='D';
 const GAMES={
   klondike:{name:'Klondike',variants:[['1','Draw 1','Turn one card at a time – easier'],['3','Draw 3','Turn three at a time – classic & harder']],cols:7},
   spider:{name:'Spider',variants:[['1','1 suit','Beginner'],['2','2 suits','Medium'],['4','4 suits','Hard']],cols:10},
-  freecell:{name:'FreeCell',variants:[['std','FreeCell','Almost every deal can be won']],cols:8}
+  freecell:{name:'FreeCell',variants:[['std','FreeCell','Almost every deal can be won']],cols:8},
+  codebreaker:{name:'Code Breaker',variants:[['easy','Easy','4 pegs, 6 colours, no repeats, 10 tries'],['classic','Classic','4 pegs, 6 colours, repeats allowed, 10 tries'],['hard','Hard','5 pegs, 8 colours, repeats allowed, 12 tries']],cols:1}
 };
+const CB={easy:{pegs:4,colors:6,max:10,rep:false},classic:{pegs:4,colors:6,max:10,rep:true},hard:{pegs:5,colors:8,max:12,rep:true}};
+const CBCOL=['#e53935','#1e88e5','#43a047','#fdd835','#fb8c00','#8e24aa','#f06292','#00acc1'], CBSYM=['●','▲','■','◆','★','✚','♥','☾'];
 const RULES={
   klondike:'Build 4 piles in the top-right from Ace up to King, one per suit. In the columns, stack cards going down in alternating colours (red on black). Only a King can go in an empty column. Tap the deck to turn cards.',
   spider:'Build complete runs from King down to Ace in one suit – they clear away automatically. You can put any card on one rank higher, but only a run of the same suit moves together. Tap the deck to deal a new card on every column (no column may be empty).',
+  codebreaker:'The phone hides a secret code of coloured pegs. Guess it! Fill a row with colours and tap Check. After each guess you get pins: a <b style="color:var(--gold)">gold pin</b> for every peg that is the right colour in the right place, and a <b>white pin</b> for every peg that is the right colour but in the wrong place. The pins are not in any order, so you have to work out which pegs they mean. Crack the code before you run out of rows. On Easy every colour appears at most once; on Classic and Hard a colour can repeat.',
   freecell:'All cards are face up. Build Ace to King by suit in the 4 piles top-right. Stack down in alternating colours. The 4 free cells top-left each hold one card. More free cells and empty columns let you move longer runs.'
 };
 let S=null, sel=null, timer=null;
@@ -93,6 +113,10 @@ function newGame(game,variant){
     const d=deck(suits,8/suits.length);
     for(let i=0;i<10;i++){ const col=[]; for(let j=0;j<(i<4?6:5);j++) col.push(d.pop()); col[col.length-1].up=true; s.tab.push(col); }
     s.stock=d; s.found=[];
+  } else if(game==='codebreaker'){
+    const c=CB[variant]; s.secret=[]; const pool=shuffle([...Array(c.colors).keys()]);
+    for(let i=0;i<c.pegs;i++) s.secret.push(c.rep?Math.floor(Math.random()*c.colors):pool[i]);
+    s.guesses=[]; s.cur=[];
   } else {
     const d=deck(['S','H','D','C'],1); d.forEach(c=>c.up=true);
     for(let i=0;i<8;i++) s.tab.push([]);
@@ -103,7 +127,8 @@ function newGame(game,variant){
 }
 function save(){ try{ localStorage.setItem('soliState',JSON.stringify(S)); }catch{} }
 function snapshot(){ const {hist,...rest}=S; S.hist.push(JSON.stringify(rest)); if(S.hist.length>200) S.hist.shift(); }
-function undo(){ if(!S.hist.length) return toast('Nothing to undo'); const h=S.hist; const prev=JSON.parse(h.pop()); S={...prev,hist:h}; sel=null; save(); render(); }
+function undo(){ if(S.game==='codebreaker'){ if(S.won||S.lost) return; if(!S.cur.length) return toast('Checked guesses stay – only the current row can be changed'); S.cur.pop(); save(); return render(); }
+  if(!S.hist.length) return toast('Nothing to undo'); const h=S.hist; const prev=JSON.parse(h.pop()); S={...prev,hist:h}; sel=null; save(); render(); }
 
 /* ---------- rules ---------- */
 const altSeq=cs=>cs.every((c,i)=>i===0||(c.up&&c.r===cs[i-1].r-1&&isRed(c.s)!==isRed(cs[i-1].s)));
@@ -225,7 +250,61 @@ function layout(){
   return {w,gap};
 }
 function fmtTime(ms){const s=Math.floor(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
+/* ---------- Code Breaker ---------- */
+function cbScore(g,secret){
+  let b=0,w=0; const rs=[],rg=[];
+  g.forEach((x,i)=>{ if(x===secret[i]) b++; else { rs.push(secret[i]); rg.push(x); } });
+  rg.forEach(x=>{ const k=rs.indexOf(x); if(k>=0){ w++; rs.splice(k,1); } });
+  return [b,w];
+}
+function cbTap(el){
+  const c=CB[S.variant], a=el.dataset.cb;
+  if(a==='col'){ if(S.cur.length>=c.pegs) return toast('Row is full – tap Check'); S.cur.push(+el.dataset.k); }
+  else if(a==='slot'){ const i=+el.dataset.i; if(i<S.cur.length) S.cur.splice(i,1); }
+  else if(a==='del'){ S.cur.pop(); }
+  else if(a==='check'){
+    if(S.cur.length<c.pegs) return toast(`Fill all ${c.pegs} pegs first`);
+    const [b,w]=cbScore(S.cur,S.secret); S.guesses.push({g:S.cur,b,w}); S.cur=[]; S.moves++;
+    if(b===c.pegs){ S.won=true; S.time=Date.now()-S.start; recordWin(); }
+    else if(S.guesses.length>=c.max){ S.lost=true; S.time=Date.now()-S.start; }
+  }
+  save(); render();
+}
+function renderCB(){
+  const c=CB[S.variant], topH=document.querySelector('.top').offsetHeight;
+  const avail=window.innerHeight-topH-(c.colors>6?230:170);
+  const p=Math.max(22,Math.min(44,Math.floor(avail/c.max)-14, Math.floor((Math.min(window.innerWidth,460)-90)/(c.pegs+1.2))));
+  document.documentElement.style.setProperty('--p',p+'px');
+  const peg=(k,attrs='')=>k==null?`<div class="peg empty" ${attrs}></div>`:`<div class="peg" style="background:${CBCOL[k]}" ${attrs}>${CBSYM[k]}</div>`;
+  const done=S.won||S.lost;
+  let rows='';
+  for(let r=0;r<c.max;r++){
+    const g=S.guesses[r], cur=!done&&r===S.guesses.length;
+    const pegs=Array.from({length:c.pegs},(_,i)=>g?peg(g.g[i]):cur?peg(S.cur[i],`data-cb="slot" data-i="${i}"`):peg(null)).join('');
+    const pins=g?[...Array(g.b).fill('b'),...Array(g.w).fill('w'),...Array(c.pegs-g.b-g.w).fill('')]:Array(c.pegs).fill('');
+    rows+=`<div class="cbrow ${cur?'cur':''}"><span class="n">${r+1}</span><div class="cbpegs">${pegs}</div><div class="fb" style="grid-template-columns:repeat(${Math.ceil(c.pegs/2)},calc(var(--p)*.3))">${pins.map(x=>`<div class="pin ${x}"></div>`).join('')}</div></div>`;
+  }
+  const secret=`<div class="cbrow" style="background:rgba(0,0,0,.35)"><span class="n">🔒</span><div class="cbpegs">${S.secret.map(k=>done?peg(k):`<div class="peg empty" style="display:flex;color:rgba(255,255,255,.5)">?</div>`).join('')}</div></div>`;
+  const pal=done?'':`<div class="cbpal">${Array.from({length:c.colors},(_,k)=>peg(k,`data-cb="col" data-k="${k}"`)).join('')}</div>
+    <div class="cbact"><button data-cb="del">⌫ Remove</button><button class="gold" data-cb="check">Check ✓</button></div>`;
+  let end='';
+  if(done){
+    const wins=+localStorage.getItem('soliWins_codebreaker')||0;
+    end=`<div class="modal"><div class="box" style="text-align:center"><h2>${S.won?'🎉 Code cracked!':'🔒 Out of tries'}</h2>
+      <p>${S.won?`In ${S.guesses.length} ${S.guesses.length===1?'guess':'guesses'} · ${fmtTime(S.time||0)}`:'The secret code was:'}</p>
+      ${S.won?'':`<div class="cbpegs" style="justify-content:center;margin-bottom:12px">${S.secret.map(k=>peg(k)).join('')}</div>`}
+      <p style="opacity:.75">Code Breaker wins on this device: ${wins}</p>
+      <button class="gold" style="width:100%;padding:14px;font-size:17px" onclick="newGame(S.game,S.variant)">Play again</button>
+      <button style="width:100%;margin-top:8px" onclick="showPicker()">Choose another game</button>
+      <button style="width:100%;margin-top:8px" onclick="this.closest('.modal').remove()">Look at the board</button></div></div>`;
+  }
+  $('board').innerHTML=`<div class="cb">${secret}${rows}${pal}</div>${end}`;
+}
 function render(){
+  if(S.game==='codebreaker'){
+    $('title').textContent='Code Breaker · '+GAMES.codebreaker.variants.find(v=>v[0]===S.variant)[1];
+    $('finish').style.display='none'; renderCB(); updateStats(); renderRules(); return;
+  }
   const {w}=layout(), h=w*1.4, g=S.game;
   $('title').textContent=GAMES[g].name+(g==='klondike'?` · Draw ${S.variant}`:g==='spider'?` · ${S.variant} suit${S.variant==='1'?'':'s'}`:'');
   $('finish').style.display=canFinish()?'':'none';
@@ -266,10 +345,11 @@ function render(){
   $('board').innerHTML=`<div class="row">${top}</div><div class="tab">${tab}</div>${win}`;
   updateStats(); renderRules();
 }
-function updateStats(){ if(S) $('stats').textContent=`${S.moves} moves · ${fmtTime(S.won?(S.time||0):Date.now()-S.start)}`; }
+function updateStats(){ if(S) $('stats').textContent=`${S.moves} ${S.game==='codebreaker'?'guesses':'moves'} · ${fmtTime(S.won||S.lost?(S.time||0):Date.now()-S.start)}`; }
 
 /* ---------- input ---------- */
 $('board').addEventListener('click',e=>{
+  if(S&&S.game==='codebreaker'){ const b=e.target.closest('[data-cb]'); if(b&&!S.won&&!S.lost) cbTap(b); return; }
   const el=e.target.closest('[data-z]'); if(!el||S.won) return;
   const z=el.dataset.z, c=+(el.dataset.c||0);
   let i=el.dataset.i!=null?+el.dataset.i:0;
@@ -291,7 +371,7 @@ function renderRules(){
   if(!S){ $('rules').innerHTML=''; return; }
   $('rules').innerHTML=rulesOpen
     ?`<button class="rulestab open" id="rtab">✕ Close</button><div class="drawer"><h2>📖 ${GAMES[S.game].name}</h2><p>${RULES[S.game]}</p>
-      <h3>How to tap</h3><p>Tap a card to pick it up (gold outline), then tap where it should go. Tap the same card twice to send it to the best spot automatically. <b>Undo</b> takes back a move.${S.game==='klondike'?' Tap the deck to turn cards; when it runs out, tap again to flip the pile back.':S.game==='spider'?' Tap the deck to deal a new row.':''}</p>
+      <h3>How to tap</h3><p>${S.game==='codebreaker'?'Tap a colour at the bottom to put it in the next empty hole of the gold row. Tap a peg in the gold row (or ⌫ Remove) to take it out. When the row is full, tap <b>Check</b>. Each colour also has its own symbol, so you can play without telling colours apart.':`Tap a card to pick it up (gold outline), then tap where it should go. Tap the same card twice to send it to the best spot automatically. <b>Undo</b> takes back a move.${S.game==='klondike'?' Tap the deck to turn cards; when it runs out, tap again to flip the pile back.':S.game==='spider'?' Tap the deck to deal a new row.':''}`}</p>
       <button style="width:100%;padding:12px" id="rclose">Close rules</button></div>`
     :`<button class="rulestab" id="rtab">📖 Rules</button>`;
 }
@@ -313,7 +393,7 @@ $('modal').addEventListener('click',e=>{
 });
 window.addEventListener('resize',()=>S&&render());
 setInterval(updateStats,1000);
-try{ const s=JSON.parse(localStorage.getItem('soliState')); if(s&&s.tab){ S=s; S.hist=S.hist||[]; render(); if(S.won) showPicker(); } else showPicker(); }catch{ showPicker(); }
+try{ const s=JSON.parse(localStorage.getItem('soliState')); if(s&&s.tab){ S=s; S.hist=S.hist||[]; render(); if(S.won||S.lost) showPicker(); } else showPicker(); }catch{ showPicker(); }
 </script>
 </body>
 </html>
