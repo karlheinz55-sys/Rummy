@@ -43,6 +43,18 @@ function tile(x,y,n,c){ return `<g transform="translate(${x} ${y})"><rect x="-11
 function bubble(x,y,txt,w){ w=w||46; return `<g transform="translate(${x} ${y})"><path d="M${-w/2} -12 h${w} a6 6 0 0 1 6 6 v12 a6 6 0 0 1 -6 6 h${-w+14} l-8 8 l1 -8 h-7 a6 6 0 0 1 -6 -6 v-12 a6 6 0 0 1 6 -6z" fill="#fff" ${SW}/><text x="3" y="5" font-size="12" font-weight="900" text-anchor="middle" fill="${O}" font-family="Arial,sans-serif">${txt}</text></g>`; }
 function txt(x,y,t,s,c,extra){ return `<text x="${x}" y="${y}" font-size="${s}" font-weight="900" text-anchor="middle" fill="${c}" font-family="Arial Black,Arial,sans-serif" ${extra||''}>${t}</text>`; }
 
+function mjtile(x,y,rot,face,w){
+  w=w||26; const h=w*1.33;
+  return `<g transform="translate(${x} ${y}) rotate(${rot})"><rect x="${-w/2}" y="${-h/2+4}" width="${w}" height="${h}" rx="${w*.16}" fill="#2d9b6a" ${SW}/>
+    <rect x="${-w/2}" y="${-h/2}" width="${w}" height="${h}" rx="${w*.16}" fill="#fffaf0" ${SW}/>${face}</g>`;
+}
+const MJF={
+  red:`<text x="0" y="8" font-size="22" font-weight="900" text-anchor="middle" fill="#c4161c" font-family="serif">中</text>`,
+  green:`<text x="0" y="8" font-size="20" font-weight="900" text-anchor="middle" fill="#13804a" font-family="serif">發</text>`,
+  dots:[[-6,-9,'#1f5fbf'],[6,-9,'#13804a'],[0,0,'#c4161c'],[-6,9,'#13804a'],[6,9,'#1f5fbf']].map(([a,b,c])=>`<circle cx="${a}" cy="${b}" r="4.2" fill="${c}"/><circle cx="${a}" cy="${b}" r="1.8" fill="#fff"/>`).join(''),
+  bam:[[-6,-8],[6,-8],[-6,8],[6,8]].map(([a,b])=>`<rect x="${a-2.2}" y="${b-6}" width="4.4" height="12" rx="2" fill="#13804a"/><rect x="${a-2.8}" y="${b-.8}" width="5.6" height="1.6" fill="#13804a"/>`).join(''),
+  east:`<text x="0" y="8" font-size="20" font-weight="900" text-anchor="middle" fill="#1d3a7a" font-family="serif">東</text>`
+};
 const A={
   /* ---------- card games ---------- */
   standard:()=>bg('#2fb36b','#137a46')+card(52,56,-16,'7','H')+card(76,50,-4,'8','H')+card(100,52,9,'9','H')+card(124,58,20,'10','H',32)+star(30,26,9),
@@ -178,12 +190,14 @@ const A={
     [0,1,2,3].map(i=>`<path d="M-21 ${-20+i*16} l4 4 l7 -8" fill="none" stroke="${i===2?'#e2364b':'#2fae4e'}" stroke-width="3" stroke-linecap="round"/><rect x="-6" y="${-20+i*16}" width="${[26,20,24,16][i]}" height="5" rx="2.5" fill="#c9c2b0"/>`).join('')+`</g>`+
     `<g transform="translate(122 40) rotate(10)"><rect x="-20" y="-20" width="40" height="40" rx="8" fill="#ffd23f" ${SW}/>${txt(0,12,'S',32,O)}</g>`+
     `<g transform="translate(126 78) rotate(40)"><rect x="-4" y="-18" width="8" height="30" fill="#2f74e0" ${SW} stroke-width="2.5"/><path d="M-4 12 L0 20 L4 12Z" fill="#f3d9b0" ${SW} stroke-width="2"/></g>`,
+  mahjong:()=>bg('#e2364b','#9e1d2e')+mjtile(36,60,-12,MJF.bam)+mjtile(62,54,-4,MJF.red)+mjtile(88,54,4,MJF.green)+mjtile(114,60,12,MJF.dots)+spark(132,20,6)+spark(24,24,5),
+  mahjongsolo:()=>bg('#ffb547','#e0731f')+mjtile(56,66,0,MJF.dots,24)+mjtile(82,66,0,MJF.bam,24)+mjtile(108,66,0,MJF.dots,24)+mjtile(69,40,0,MJF.east,24)+mjtile(95,40,0,MJF.red,24)+`<path d="M30 30 l8 -8 M30 22 l8 8" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`,
   _cards:()=>bg('#2fb36b','#137a46')+card(64,54,-10,'Q','H')+card(96,54,10,'K','S'),
   _board:()=>bg('#7a6cf0','#4636b8')+die(64,54,30,4,'#fff',-10)+pawn(104,56,'#ffd23f',1.3)
 };
 // a few likely alternative keys for games that other sessions add
 const ALIAS={islands:'island',settlers:'island',builders:'island',yahtzee:'yatzy',dice:'yatzy',colourclash:'clash',colorclash:'clash',uno:'clash',
-  words:'word',wordtiles:'word',scrabble:'word',property:'property',trading:'property',conquer:'conquest',world:'conquest',risk:'conquest',mastermind:'codebreaker',rummikub:'tiles',categories:'cats'};
+  words:'word',wordtiles:'word',scrabble:'word',property:'property',trading:'property',conquer:'conquest',world:'conquest',risk:'conquest',mastermind:'codebreaker',rummikub:'tiles',categories:'cats',mahjongg:'mahjong',majong:'mahjong',tilematch:'mahjongsolo',mjsolo:'mahjongsolo'};
 let n=0;
 window.gameArt=function(key,fallback){
   const k=A[key]?key:ALIAS[key]&&A[ALIAS[key]]?ALIAS[key]:(fallback||'_cards');

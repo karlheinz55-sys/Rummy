@@ -64,9 +64,18 @@
   .cbpal .peg{--p:min(48px,10vw);cursor:pointer}
   .cbact{display:flex;gap:8px}
   .cbact button{flex:1;padding:12px;font-size:16px}
+  /* Mahjong Solitaire */
+  .mjs{position:relative;margin:6px auto 0}
+  .mjs .mjt{position:absolute;cursor:pointer;transition:transform .12s}
+  .mjs .mjt.blk{filter:brightness(.8) saturate(.85)}
+  .mjs .mjt.sel{transform:translateY(-4px);box-shadow:0 0 0 3px var(--gold),0 6px 12px rgba(0,0,0,.5)}
+  .mjs .mjt.hot{animation:mjhot .5s 3}
+  @keyframes mjhot{50%{box-shadow:0 0 0 4px #6bd0ff,0 0 18px 6px rgba(107,208,255,.9)}}
+  .mjsbar{display:flex;gap:8px;justify-content:center;align-items:center;padding:2px 0 6px;font-size:14px}
 </style>
 <link rel="stylesheet" href="theme.css">
 <script src="art.js"></script>
+<script src="mjtiles.js?v=1"></script>
 </head>
 <body>
 <div class="top">
@@ -88,6 +97,7 @@ const GAMES={
   klondike:{name:'Klondike',variants:[['1','Draw 1','Turn one card at a time – easier'],['3','Draw 3','Turn three at a time – classic & harder']],cols:7},
   spider:{name:'Spider',variants:[['1','1 suit','Beginner'],['2','2 suits','Medium'],['4','4 suits','Hard']],cols:10},
   freecell:{name:'FreeCell',variants:[['std','FreeCell','Almost every deal can be won']],cols:8},
+  mahjongsolo:{name:'Mahjong Solitaire',variants:[['small','Small','72 tiles in a low pyramid – a quick game'],['pyramid','Pyramid','136 tiles, three layers – the full set']],cols:1},
   codebreaker:{name:'Code Breaker',variants:[['easy','Easy','4 pegs, 6 colours, no repeats, 10 tries'],['classic','Classic','4 pegs, 6 colours, repeats allowed, 10 tries'],['hard','Hard','5 pegs, 8 colours, repeats allowed, 12 tries']],cols:1}
 };
 const CB={easy:{pegs:4,colors:6,max:10,rep:false},classic:{pegs:4,colors:6,max:10,rep:true},hard:{pegs:5,colors:8,max:12,rep:true}};
@@ -96,6 +106,7 @@ const RULES={
   klondike:'Build 4 piles in the top-right from Ace up to King, one per suit. In the columns, stack cards going down in alternating colours (red on black). Only a King can go in an empty column. Tap the deck to turn cards.',
   spider:'Build complete runs from King down to Ace in one suit – they clear away automatically. You can put any card on one rank higher, but only a run of the same suit moves together. Tap the deck to deal a new card on every column (no column may be empty).',
   codebreaker:'The phone hides a secret code of coloured pegs. Guess it! Fill a row with colours and tap Check. After each guess you get pins: a <b style="color:var(--gold)">gold pin</b> for every peg that is the right colour in the right place, and a <b>white pin</b> for every peg that is the right colour but in the wrong place. The pins are not in any order, so you have to work out which pegs they mean. Crack the code before you run out of rows. On Easy every colour appears at most once; on Classic and Hard a colour can repeat.',
+  mahjongsolo:'Clear the table by removing matching pairs of Mahjong tiles. You can only take a tile that is <b>free</b>: nothing lying on top of it, and nothing touching it on its left <i>or</i> on its right side. Blocked tiles look a little darker. Pairs must be exactly the same tile (same suit and number, same wind or same dragon). Every deal can be cleared – but take the wrong pairs and you can get stuck. Then use <b>Undo</b>, or <b>Shuffle</b> the tiles that are left.',
   freecell:'All cards are face up. Build Ace to King by suit in the 4 piles top-right. Stack down in alternating colours. The 4 free cells top-left each hold one card. More free cells and empty columns let you move longer runs.'
 };
 let S=null, sel=null, timer=null;
@@ -115,6 +126,8 @@ function newGame(game,variant){
     const d=deck(suits,8/suits.length);
     for(let i=0;i<10;i++){ const col=[]; for(let j=0;j<(i<4?6:5);j++) col.push(d.pop()); col[col.length-1].up=true; s.tab.push(col); }
     s.stock=d; s.found=[];
+  } else if(game==='mahjongsolo'){
+    s.mt=mjDeal(MJLAYOUT[variant](),mjPairs(variant)); s.shuffles=0;
   } else if(game==='codebreaker'){
     const c=CB[variant]; s.secret=[]; const pool=shuffle([...Array(c.colors).keys()]);
     for(let i=0;i<c.pegs;i++) s.secret.push(c.rep?Math.floor(Math.random()*c.colors):pool[i]);
@@ -252,6 +265,78 @@ function layout(){
   return {w,gap};
 }
 function fmtTime(ms){const s=Math.floor(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
+/* ---------- Mahjong Solitaire ---------- */
+const MJLAYOUT={
+  pyramid:()=>{ const P=[]; for(let y=0;y<7;y++)for(let x=0;x<12;x++)P.push({x,y,z:0});
+    for(let y=0;y<5;y++)for(let x=0;x<8;x++)P.push({x:x+2,y:y+1,z:1});
+    for(let y=0;y<3;y++)for(let x=0;x<4;x++)P.push({x:x+4,y:y+2,z:2}); return P; },
+  small:()=>{ const P=[]; for(let y=0;y<6;y++)for(let x=0;x<8;x++)P.push({x,y,z:0});
+    for(let y=0;y<3;y++)for(let x=0;x<6;x++)P.push({x:x+1,y:y+1.5,z:1});
+    for(let y=0;y<2;y++)for(let x=0;x<3;x++)P.push({x:x+2.5,y:y+2,z:2}); return P; }
+};
+const MJKINDS=[]; for(const s of 'bcd') for(let n=1;n<=9;n++) MJKINDS.push(s+n); MJKINDS.push('we','ws','ww','wn','zr','zg','zw');
+function mjPairs(v){ return v==='small'?[...MJKINDS,'zr','zg']:[...MJKINDS,...MJKINDS]; }
+function mjFreeIn(t,alive){
+  let L=false,R=false;
+  for(const o of alive){ if(o===t) continue;
+    if(o.z>t.z&&Math.abs(o.x-t.x)<1&&Math.abs(o.y-t.y)<1) return false;
+    if(o.z===t.z&&Math.abs(o.y-t.y)<1){ if(o.x===t.x-1) L=true; if(o.x===t.x+1) R=true; } }
+  return !(L&&R);
+}
+// deal so that at least one way to clear everything exists: remove random free pairs from the full layout, giving each pair the same tile
+function mjDeal(pos,pairs){
+  for(let tries=0;tries<300;tries++){
+    const tiles=pos.map(p=>({x:p.x,y:p.y,z:p.z,k:null,gone:false})), alive=new Set(tiles); let ok=true;
+    for(const k of shuffle(pairs.slice())){
+      const free=[...alive].filter(t=>mjFreeIn(t,alive)); if(free.length<2){ ok=false; break; }
+      shuffle(free); free[0].k=free[1].k=k; alive.delete(free[0]); alive.delete(free[1]); }
+    if(ok) return tiles;
+  }
+  const ks=shuffle(pairs.flatMap(k=>[k,k])); return pos.map((p,i)=>({x:p.x,y:p.y,z:p.z,k:ks[i],gone:false}));
+}
+let mjSel=-1, mjHot=[];
+const mjAlive=()=>new Set(S.mt.filter(t=>!t.gone));
+function mjFreePairs(){ const al=mjAlive(), free=S.mt.map((t,i)=>i).filter(i=>!S.mt[i].gone&&mjFreeIn(S.mt[i],al)), out=[];
+  for(let a=0;a<free.length;a++)for(let b=a+1;b<free.length;b++) if(S.mt[free[a]].k===S.mt[free[b]].k) out.push([free[a],free[b]]); return out; }
+function mjShuffle(){
+  const left=S.mt.filter(t=>!t.gone); if(!left.length) return;
+  snapshot(); const cnt={}; left.forEach(t=>cnt[t.k]=(cnt[t.k]||0)+1);
+  const pairs=[]; Object.entries(cnt).forEach(([k,n])=>{ for(let j=0;j<n/2;j++) pairs.push(k); });
+  const fresh=mjDeal(left,pairs); left.forEach((t,i)=>t.k=fresh[i].k);
+  S.shuffles=(S.shuffles||0)+1; mjSel=-1; $('modal').innerHTML=''; save(); render(); toast('Tiles shuffled');
+}
+function mjTap(i){
+  const t=S.mt[i]; if(!t||t.gone) return;
+  if(!mjFreeIn(t,mjAlive())){ toast('That tile is blocked – it needs a free left or right side and nothing on top'); return; }
+  if(mjSel===i){ mjSel=-1; return render(); }
+  if(mjSel>=0&&S.mt[mjSel].k===t.k){
+    snapshot(); S.mt[mjSel].gone=true; t.gone=true; S.moves++; mjSel=-1; mjHot=[];
+    if(S.mt.every(x=>x.gone)){ S.won=true; S.time=Date.now()-S.start; recordWin(); }
+    save(); render();
+    if(!S.won&&!mjFreePairs().length) $('modal').innerHTML=`<div class="modal"><div class="box" style="text-align:center"><h2>No pairs left</h2><p>None of the free tiles match. Shuffle the tiles that are left, or undo a few moves.</p>
+      <button class="gold" style="width:100%;padding:14px;font-size:17px" onclick="mjShuffle()">🔀 Shuffle</button><button style="width:100%;margin-top:8px" onclick="$('modal').innerHTML='';undo()">Undo last pair</button></div></div>`;
+    return;
+  }
+  mjSel=i; render();
+}
+function mjHint(){ const p=mjFreePairs(); if(!p.length) return toast('No pairs – try Shuffle'); mjHot=p[Math.floor(Math.random()*p.length)]; render(); setTimeout(()=>{ mjHot=[]; },1600); }
+function renderMJ(){
+  const topH=document.querySelector('.top').offsetHeight, al=mjAlive();
+  const maxX=Math.max(...S.mt.map(t=>t.x))+1, maxY=Math.max(...S.mt.map(t=>t.y))+1, maxZ=Math.max(...S.mt.map(t=>t.z));
+  const W=window.innerWidth-20, H=window.innerHeight-topH-60;
+  const tw=Math.max(18,Math.floor(Math.min(W/(maxX+.2+maxZ*.12), H/((maxY)*1.333+.2+maxZ*.12), 70))), th=tw*4/3, off=tw*.12;
+  if(mjSel>=0&&(!S.mt[mjSel]||S.mt[mjSel].gone)) mjSel=-1;
+  const tiles=S.mt.map((t,i)=>{ if(t.gone) return ''; const free=mjFreeIn(t,al);
+    return `<span class="mjt ${free?'':'blk'} ${i===mjSel?'sel':''} ${mjHot.includes(i)?'hot':''}" data-mt="${i}" style="left:${t.x*tw+t.z*off}px;top:${t.y*th-t.z*off+maxZ*off}px;z-index:${t.z*100+Math.round(t.y*4)};${t.z?`box-shadow:0 ${off}px 0 #2d9b6a,${-off}px ${off*1.6}px ${off*2.5}px rgba(0,0,0,.6);`:''}background-image:${MJT.url(t.k)}"></span>`; }).join('');
+  const left=S.mt.filter(t=>!t.gone).length;
+  let end='';
+  if(S.won){ const wins=+localStorage.getItem('soliWins_mahjongsolo')||0;
+    end=`<div class="modal"><div class="box" style="text-align:center"><h2>🎉 Table cleared!</h2><p>${S.moves} pairs · ${fmtTime(S.time||0)}${S.shuffles?` · ${S.shuffles} shuffle${S.shuffles>1?'s':''}`:''}</p><p style="opacity:.75">Mahjong Solitaire wins on this device: ${wins}</p>
+      <button class="gold" style="width:100%;padding:14px;font-size:17px" onclick="newGame(S.game,S.variant)">Play again</button>
+      <button style="width:100%;margin-top:8px" onclick="showPicker()">Choose another game</button></div></div>`; }
+  $('board').innerHTML=`<div class="mjsbar"><span>${left} tiles left · ${mjFreePairs().length} pair${mjFreePairs().length===1?'':'s'} free</span><button data-mj="hint">💡 Hint</button><button data-mj="shuffle">🔀 Shuffle</button></div>
+    <div class="mjs" style="--mw:${tw}px;width:${maxX*tw+maxZ*off+4}px;height:${maxY*th+maxZ*off+tw*.2}px">${tiles}</div>${end}`;
+}
 /* ---------- Code Breaker ---------- */
 function cbScore(g,secret){
   let b=0,w=0; const rs=[],rg=[];
@@ -303,6 +388,10 @@ function renderCB(){
   $('board').innerHTML=`<div class="cb">${secret}${rows}${pal}</div>${end}`;
 }
 function render(){
+  if(S.game==='mahjongsolo'){
+    $('title').textContent='Mahjong Solitaire · '+GAMES.mahjongsolo.variants.find(v=>v[0]===S.variant)[1];
+    $('finish').style.display='none'; renderMJ(); updateStats(); renderRules(); return;
+  }
   if(S.game==='codebreaker'){
     $('title').textContent='Code Breaker · '+GAMES.codebreaker.variants.find(v=>v[0]===S.variant)[1];
     $('finish').style.display='none'; renderCB(); updateStats(); renderRules(); return;
@@ -347,11 +436,13 @@ function render(){
   $('board').innerHTML=`<div class="row">${top}</div><div class="tab">${tab}</div>${win}`;
   updateStats(); renderRules();
 }
-function updateStats(){ if(S) $('stats').textContent=`${S.moves} ${S.game==='codebreaker'?'guesses':'moves'} · ${fmtTime(S.won||S.lost?(S.time||0):Date.now()-S.start)}`; }
+function updateStats(){ if(S) $('stats').textContent=`${S.moves} ${S.game==='codebreaker'?'guesses':S.game==='mahjongsolo'?'pairs':'moves'} · ${fmtTime(S.won||S.lost?(S.time||0):Date.now()-S.start)}`; }
 
 /* ---------- input ---------- */
 $('board').addEventListener('click',e=>{
   if(S&&S.game==='codebreaker'){ const b=e.target.closest('[data-cb]'); if(b&&!S.won&&!S.lost) cbTap(b); return; }
+  if(S&&S.game==='mahjongsolo'){ if(S.won) return; const b=e.target.closest('[data-mj]'); if(b){ b.dataset.mj==='hint'?mjHint():mjShuffle(); return; }
+    const t=e.target.closest('[data-mt]'); if(t) mjTap(+t.dataset.mt); return; }
   const el=e.target.closest('[data-z]'); if(!el||S.won) return;
   const z=el.dataset.z, c=+(el.dataset.c||0);
   let i=el.dataset.i!=null?+el.dataset.i:0;
@@ -373,7 +464,7 @@ function renderRules(){
   if(!S){ $('rules').innerHTML=''; return; }
   $('rules').innerHTML=rulesOpen
     ?`<button class="rulestab open" id="rtab">✕ Close</button><div class="drawer"><h2>📖 ${GAMES[S.game].name}</h2><p>${RULES[S.game]}</p>
-      <h3>How to tap</h3><p>${S.game==='codebreaker'?'Tap a colour at the bottom to put it in the next empty hole of the gold row. Tap a peg in the gold row (or ⌫ Remove) to take it out. When the row is full, tap <b>Check</b>. Each colour also has its own symbol, so you can play without telling colours apart.':`Tap a card to pick it up (gold outline), then tap where it should go. Tap the same card twice to send it to the best spot automatically. <b>Undo</b> takes back a move.${S.game==='klondike'?' Tap the deck to turn cards; when it runs out, tap again to flip the pile back.':S.game==='spider'?' Tap the deck to deal a new row.':''}`}</p>
+      <h3>How to tap</h3><p>${S.game==='mahjongsolo'?'Tap a free tile (gold outline), then tap a matching free tile – the pair disappears. <b>💡 Hint</b> flashes a pair you can take. <b>🔀 Shuffle</b> mixes the tiles that are left (you can always clear them after a shuffle). <b>Undo</b> takes back a pair.':S.game==='codebreaker'?'Tap a colour at the bottom to put it in the next empty hole of the gold row. Tap a peg in the gold row (or ⌫ Remove) to take it out. When the row is full, tap <b>Check</b>. Each colour also has its own symbol, so you can play without telling colours apart.':`Tap a card to pick it up (gold outline), then tap where it should go. Tap the same card twice to send it to the best spot automatically. <b>Undo</b> takes back a move.${S.game==='klondike'?' Tap the deck to turn cards; when it runs out, tap again to flip the pile back.':S.game==='spider'?' Tap the deck to deal a new row.':''}`}</p>
       <button style="width:100%;padding:12px" id="rclose">Close rules</button></div>`
     :`<button class="rulestab" id="rtab">📖 Rules</button>`;
 }

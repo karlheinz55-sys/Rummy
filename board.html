@@ -132,6 +132,7 @@
 </style>
 <link rel="stylesheet" href="theme.css">
 <script src="art.js"></script>
+<script src="mjtiles.js?v=1"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -139,7 +140,8 @@
 <script type="module">
 import * as IB from './island.js?v=1';
 import * as CQ from './conquest.js?v=1';
-import * as Bots from './bots.js?v=2';
+import * as MJ from './mahjong.js?v=1';
+import * as Bots from './bots.js?v=3';
 const FIREBASE_CONFIG={apiKey:"AIzaSyCky8WgwfPWjrq762Ul3JHNoiqTAPXzRxo",authDomain:"rummy-3c052.firebaseapp.com",
   databaseURL:"https://rummy-3c052-default-rtdb.europe-west1.firebasedatabase.app",projectId:"rummy-3c052",
   storageBucket:"rummy-3c052.firebasestorage.app",messagingSenderId:"1023943535555",appId:"1:1023943535555:web:6b5c2634f49eee64dceb76"};
@@ -155,7 +157,8 @@ const GAMES={
   yatzy:{name:'Yatzy',blurb:'Roll and hold 5 dice on your phone. Fill the scorecard on the tablet.',min:1,max:4},
   chess:{name:'Chess',blurb:'The classic. Tap a piece, then a dot. White goes first.',min:2,max:2},
   island:IB.META,
-  conquest:CQ.META
+  conquest:CQ.META,
+  mahjong:MJ.META
 };
 const COLORS=['#e23b3b','#2fae4e','#f2c230','#2f74e0'];
 const CNAMES=['Red','Green','Yellow','Blue'];
@@ -236,6 +239,7 @@ function init(r){
   if(r.game==='chess'){ s.b=CINIT; s.cr='KQkq'; s.ep=-1; s.hm=0; s.capW=''; s.capB=''; }
   if(r.game==='island'){ IB.init(r); }
   if(r.game==='conquest'){ CQ.init(r); }
+  if(r.game==='mahjong'){ MJ.init(r); }
   if(r.game==='battleships'){ s.ships={}; s.shots={}; s.ready={}; r.order.forEach(p=>{s.ships[p]=randomFleet(); s.shots[p]='.'.repeat(100); s.ready[p]=false;}); s.phase='setup'; }
   addLog(r,`${g.name} started. ${nameOf(r,r.order[0])} goes first.`);
 }
@@ -292,6 +296,7 @@ function apply(r,pid,a){
   if(r.game==='conquest'&&String(a.type).startsWith('cq')) return CQ.apply(r,pid,a);
   if(r.status!=='playing') throw new Error('No game in progress');
   if(r.game==='island') return IB.apply(r,pid,a);
+  if(r.game==='mahjong') return MJ.apply(r,pid,a);
   if(r.order[r.turn]!==pid) throw new Error(`It's ${nameOf(r,r.order[r.turn])}'s turn`);
   const s=r.s, me=nameOf(r,pid);
   if(r.game==='tiles') return tilesApply(r,pid,a);
@@ -642,6 +647,7 @@ const RULES={
     'Draw by stalemate, not enough pieces, 50 moves without a capture or pawn move, or tap <b>Agree draw</b> on the tablet (twice).'],
   island:IB.RULES,
   conquest:CQ.RULES,
+  mahjong:MJ.RULES,
   battleships:['Your fleet is on <b>your phone</b> – keep it hidden! Tap <b>Shuffle</b> until you like the layout, then <b>Ready</b>.','Fleet: Carrier 5, Battleship 4, Cruiser 3, Submarine 3, Destroyer 2.','On your turn, tap a square on the <b>other player\'s grid</b> on the tablet to fire.','Red = hit, dot = miss. Sunk ships turn dark red.','Sink the whole enemy fleet to win.']
 };
 
@@ -899,7 +905,7 @@ function chessView(r){
 }
 function turnHint(r){
   const cur=r.order[r.turn], s=r.s;
-  if(r.status==='playing'&&Bots.isBot(r,cur)&&!(r.game==='battleships'&&s.phase==='setup')) return '🤖 Computer is thinking…';
+  if(r.status==='playing'&&Bots.isBot(r,cur)&&!(r.game==='battleships'&&s.phase==='setup')&&!(r.game==='mahjong'&&s.phase!=='discard')) return '🤖 Computer is thinking…';
   switch(r.game){
     case 'snakes': return 'Tap Roll on your phone';
     case 'ludo': return s.phase==='move'?`Rolled ${s.dice} – tap a glowing token`:'Tap Roll on your phone';
@@ -910,6 +916,7 @@ function turnHint(r){
     case 'chess': return (cInCheck(s,r.turn===0?'w':'b')?'CHECK! ':'')+'Tap a piece, then a dot';
     case 'island': return IB.hint(r);
     case 'conquest': return CQ.hint(r);
+    case 'mahjong': return MJ.hint(r);
     case 'battleships': return s.phase==='setup'?'Place fleets on your phones':`Fire at ${esc(nameOf(r,r.order.find(p=>p!==cur)))}'s waters`;
   }
   return '';
@@ -917,13 +924,13 @@ function turnHint(r){
 function renderTable(){
   const r=room, g=GAMES[r.game];
   const chips=r.order.map((p,i)=>`<div class="pchip ${r.status==='playing'&&r.turn===i?'turn':''}"><span class="dot" style="background:${r.game==='connect4'?(i?COLORS[2]:COLORS[0]):r.game==='draughts'?(i?'#f4f1e8':'#d12d2d'):r.game==='chess'?(i?'#141414':'#fff'):colorOf(r,p)}"></span>
-    <div><b>${r.players[p].bot?'🤖 ':''}${esc(nameOf(r,p))}</b>${r.players[p].bot?` <span class="muted" ${r.status==='lobby'?`data-act="botLevel" data-p="${p}" style="text-decoration:underline;cursor:pointer"`:''}>${Bots.LEVEL_NAME[r.players[p].bot]}</span>`:''}<div class="muted">${r.game==='island'?IB.chip(r,p):r.game==='conquest'?CQ.chip(r,p):r.game==='yatzy'&&r.status!=='lobby'&&r.s.sc?`${yTotals(r.s.sc[p]).total} pts · ${r.players[p].wins||0} wins`:r.game==='tiles'?`${r.status!=='lobby'&&r.s.racks?r.s.racks[p].length+' tiles · ':''}${r.players[p].score||0} pts`:`${r.players[p].wins||0} win${r.players[p].wins===1?'':'s'}`}</div></div>
+    <div><b>${r.players[p].bot?'🤖 ':''}${esc(nameOf(r,p))}</b>${r.players[p].bot?` <span class="muted" ${r.status==='lobby'?`data-act="botLevel" data-p="${p}" style="text-decoration:underline;cursor:pointer"`:''}>${Bots.LEVEL_NAME[r.players[p].bot]}</span>`:''}<div class="muted">${r.game==='island'?IB.chip(r,p):r.game==='conquest'?CQ.chip(r,p):r.game==='mahjong'?MJ.chip(r,p):r.game==='yatzy'&&r.status!=='lobby'&&r.s.sc?`${yTotals(r.s.sc[p]).total} pts · ${r.players[p].wins||0} wins`:r.game==='tiles'?`${r.status!=='lobby'&&r.s.racks?r.s.racks[p].length+' tiles · ':''}${r.players[p].score||0} pts`:`${r.players[p].wins||0} win${r.players[p].wins===1?'':'s'}`}</div></div>
     ${r.status==='lobby'?`${i?`<button class="ghost" style="padding:4px 8px;font-size:12px" data-act="moveUp" data-p="${p}">▲</button>`:''}<button class="ghost" style="padding:4px 8px;font-size:12px" data-act="kick" data-p="${p}">✕</button>`:''}</div>`).join('');
   let body='';
   if(r.status==='lobby') body=lobbyHTML(r);
   else {
     const cur=r.order[r.turn];
-    const view={snakes:snakesView,ludo:ludoView,connect4:c4View,draughts:draughtsView,battleships:bsView,tiles:tilesView,yatzy:yatzyView,chess:chessView,island:r=>IB.view(r,bsize()),conquest:r=>CQ.view(r,bsize())}[r.game](r);
+    const view={snakes:snakesView,ludo:ludoView,connect4:c4View,draughts:draughtsView,battleships:bsView,tiles:tilesView,yatzy:yatzyView,chess:chessView,island:r=>IB.view(r,bsize()),conquest:r=>CQ.view(r,bsize()),mahjong:MJ.view}[r.game](r);
     const banner=r.status==='over'?`<div class="banner"><h2>${r.winner?`🏆 ${esc(nameOf(r,r.winner))} wins!`:'Game over'}</h2><div class="row"><button class="alt" data-act="start">Play again</button><button class="ghost" style="color:#2a2000;background:rgba(0,0,0,.1)" data-act="lobby">Choose another game</button></div></div>`
       :`<div class="turnbar"><span class="dot" style="display:inline-block;vertical-align:middle;background:${r.game==='connect4'?(r.turn?COLORS[2]:COLORS[0]):r.game==='draughts'?(r.turn?'#f4f1e8':'#d12d2d'):r.game==='chess'?(r.turn?'#141414':'#fff'):colorOf(r,cur)}"></span> ${esc(nameOf(r,cur))}'s turn<small>${turnHint(r)}</small></div>`;
     const dice=(r.game==='snakes'||r.game==='ludo')&&r.s.dice?`<div class="die">${DICE[r.s.dice]}</div>`:'';
@@ -979,6 +986,8 @@ function renderPlayer(){
     ({small,controls}=IB.phone(r,pid,myTurn));
   } else if(r.game==='conquest'){
     ({small,controls}=CQ.phone(r,pid,myTurn));
+  } else if(r.game==='mahjong'){
+    ({small,controls}=MJ.phone(r,pid,myTurn));
   } else if(r.game==='battleships'){
     const s=r.s, gs=Math.min(window.innerWidth-24,420);
     if(s.phase==='setup'){
@@ -1006,6 +1015,7 @@ document.addEventListener('click',async e=>{
   const a=el.dataset.act;
   if(a.startsWith('ib')&&room&&IB.click(el,{act,render,room,pid})) return;
   if(a.startsWith('cq')&&room&&CQ.click(el,{act,render,room,pid})) return;
+  if(a.startsWith('mj')&&room&&MJ.click(el,{act,render,room,pid})) return;
   switch(a){
     case 'rules': showRules=!showRules; render(); return;
     case 'create':{ try{ let c; for(let i=0;i<10;i++){ c=genCode(); const s=await FB.get(FB.ref(db,'rooms/b_'+c)); if(!s.exists()) break; }

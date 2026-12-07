@@ -5,6 +5,7 @@
 // Bots are ordinary players with r.players[pid].bot = 'easy' | 'medium' | 'hard'.
 import * as IB from './island.js?v=1';
 import * as CQ from './conquest.js?v=1';
+import * as MJ from './mahjong.js?v=1';
 
 export const LEVELS=['easy','medium','hard'];
 export const LEVEL_NAME={easy:'Easy',medium:'Medium',hard:'Hard'};
@@ -17,6 +18,7 @@ export const isBot=(r,p)=>!!lvl(r,p);
 /* ---------- which bot (if any) should act now ---------- */
 export function who(r){
   if(!r||r.status!=='playing') return null;
+  if(r.game==='mahjong') return MJ.botWho(r);
   const s=r.s||{}, cur=r.order[r.turn];
   if(r.game==='battleships'&&s.phase==='setup'){ return r.order.find(p=>isBot(r,p)&&!(s.ready||{})[p])||null; }
   if(r.game==='island'){
@@ -27,6 +29,7 @@ export function who(r){
 }
 // how long to pause before this action (ms), so people can follow along
 export function delay(r,a){
+  if(r.game==='mahjong') return MJ.botDelay(r,a);
   if(!a) return 900;
   if(a.type==='yhold') return 450;
   if(a.type==='ibMode') return 500;
@@ -50,6 +53,7 @@ export function move(r,bp,L){
     case 'tiles': return tiles(r,bp,level,L);
     case 'island': return island(r,bp,level);
     case 'conquest': return CQ.botMove(r,bp,level);
+    case 'mahjong': return MJ.botMove(r,bp,level);
   }
   return null;
 }
@@ -57,6 +61,7 @@ export function move(r,bp,L){
 export function fallback(r,bp,L){
   const s=r.s;
   switch(r.game){
+    case 'mahjong': return MJ.botFallback(r,bp);
     case 'tiles': return {type:'draw'};
     case 'yatzy': { const open=L.YCATS.map(x=>x[0]).filter(k=>s.sc[bp][k]==null); return s.rolls?{type:'yscore',k:open[0]}:{type:'yroll'}; }
     case 'conquest': return CQ.botFallback(r,bp);
