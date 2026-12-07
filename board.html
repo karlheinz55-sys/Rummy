@@ -82,6 +82,17 @@
   .bsgrid.target div{cursor:pointer}
   .bsgrid.target.can{box-shadow:0 0 0 4px var(--gold)}
 
+  .tile{width:var(--tw,46px);height:calc(var(--tw,46px)*1.3);background:#fffaf0;border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:calc(var(--tw,46px)*.55);box-shadow:0 3px 0 #c9b89a,0 4px 6px rgba(0,0,0,.4);flex:0 0 auto;transition:transform .1s}
+  .tile.joker{color:#c0187a;font-size:calc(var(--tw,46px)*.6)}
+  .tile.tsel{transform:translateY(-8px);box-shadow:0 0 0 3px var(--gold),0 6px 10px rgba(0,0,0,.5)}
+  .tilestable{width:min(100%,1000px);display:flex;flex-direction:column;gap:12px}
+  .tctrl{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
+  .tctrl button{padding:10px 14px}
+  .tsets{display:flex;flex-wrap:wrap;gap:16px;align-content:flex-start;min-height:200px;background:rgba(0,0,0,.18);border-radius:16px;padding:14px}
+  .tset{display:flex;gap:4px;padding:6px;border-radius:10px;background:rgba(255,255,255,.08);border:3px solid transparent;align-items:center}
+  .tset.bad{border-color:#ff4d4d;background:rgba(255,77,77,.15)}
+  .plus{padding:6px 10px;font-size:20px;margin-left:4px;background:rgba(255,255,255,.18);color:#fff}
+  .rack{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;padding:14px 4px;background:#6b4a2b;border-radius:14px;box-shadow:inset 0 -6px 0 #4b331d}
   .phone{min-height:100vh;display:flex;flex-direction:column;padding:12px;gap:12px}
   .status{border-radius:14px;padding:14px;text-align:center;font-weight:800;background:var(--panel);font-size:18px}
   .status.mine{background:var(--gold);color:#2a2000}
@@ -103,7 +114,8 @@ const GAMES={
   ludo:{name:'Ludo',blurb:'Roll a 6 to get out, race your 4 tokens home, knock others back.',min:2,max:4},
   connect4:{name:'Connect Four',blurb:'Drop discs – get 4 in a row.',min:2,max:2},
   draughts:{name:'Draughts',blurb:'Classic checkers. Jumps are compulsory.',min:2,max:2},
-  battleships:{name:'Battleships',blurb:'Your fleet is hidden on your phone. Fire on the tablet.',min:2,max:2}
+  battleships:{name:'Battleships',blurb:'Your fleet is hidden on your phone. Fire on the tablet.',min:2,max:2},
+  tiles:{name:'Tile Rummy',blurb:'Number tiles in 4 colours. Build runs and groups, rearrange the table. Open with 30.',min:2,max:4}
 };
 const COLORS=['#e23b3b','#2fae4e','#f2c230','#2f74e0'];
 const CNAMES=['Red','Green','Yellow','Blue'];
@@ -179,6 +191,7 @@ function init(r){
   if(r.game==='ludo'){ s.tok={}; r.order.forEach(p=>s.tok[p]=[-1,-1,-1,-1]); s.phase='roll'; }
   if(r.game==='connect4'){ s.g='.'.repeat(42); }
   if(r.game==='draughts'){ s.b=dInit(); s.lock=-1; }
+  if(r.game==='tiles'){ tilesInit(r); }
   if(r.game==='battleships'){ s.ships={}; s.shots={}; s.ready={}; r.order.forEach(p=>{s.ships[p]=randomFleet(); s.shots[p]='.'.repeat(100); s.ready[p]=false;}); s.phase='setup'; }
   addLog(r,`${g.name} started. ${nameOf(r,r.order[0])} goes first.`);
 }
@@ -226,6 +239,7 @@ function apply(r,pid,a){
   if(r.status!=='playing') throw new Error('No game in progress');
   if(r.order[r.turn]!==pid) throw new Error(`It's ${nameOf(r,r.order[r.turn])}'s turn`);
   const s=r.s, me=nameOf(r,pid);
+  if(r.game==='tiles') return tilesApply(r,pid,a);
   switch(a.type){
     case 'roll':{
       if(r.game==='snakes'){
@@ -300,6 +314,107 @@ function apply(r,pid,a){
   }
   throw new Error('Unknown move');
 }
+// ---- Tile Rummy ----
+const TCOL=['R','B','O','K'], TCOLOR={R:'#d22b2b',B:'#1f5fd1',O:'#e08a00',K:'#1a1a1a'};
+const tIsJ=t=>t[0]==='J';
+const tNum=t=>tIsJ(t)?0:parseInt(t,10);
+const tCol=t=>tIsJ(t)?'J':t.split('~')[0].slice(-1);
+function tGroup(ts){
+  const j=ts.filter(tIsJ), n=ts.filter(t=>!tIsJ(t));
+  if(ts.length<3||ts.length>4||!n.length) return null;
+  if(!n.every(t=>tNum(t)===tNum(n[0]))) return null;
+  if(new Set(n.map(tCol)).size!==n.length) return null;
+  const order=[...n].sort((a,b)=>TCOL.indexOf(tCol(a))-TCOL.indexOf(tCol(b)));
+  return {type:'group',tiles:[...order,...j],vals:ts.map(()=>tNum(n[0]))};
+}
+function tRun(ts){
+  const j=ts.filter(tIsJ), n=ts.filter(t=>!tIsJ(t));
+  if(ts.length<3||!n.length) return null;
+  if(!n.every(t=>tCol(t)===tCol(n[0]))) return null;
+  const s=[...n].sort((a,b)=>tNum(a)-tNum(b));
+  for(let i=1;i<s.length;i++) if(tNum(s[i])===tNum(s[i-1])) return null;
+  let lo=tNum(s[0]), hi=tNum(s[s.length-1]); const gaps=hi-lo+1-s.length;
+  if(gaps>j.length) return null;
+  let extra=j.length-gaps; while(extra>0&&hi<13){hi++;extra--;} while(extra>0&&lo>1){lo--;extra--;}
+  if(extra>0) return null;
+  const m=new Map(s.map(t=>[tNum(t),t])), jq=[...j], tiles=[], vals=[];
+  for(let v=lo;v<=hi;v++){ tiles.push(m.has(v)?m.get(v):jq.pop()); vals.push(v); }
+  return {type:'run',tiles,vals};
+}
+const tFit=ts=>tGroup(ts)||tRun(ts);
+function tStart(r){ const s=r.s, p=r.order[r.turn]; s.baseT=JSON.stringify(s.table||[]); s.baseR=JSON.stringify(s.racks[p]||[]); s.tsel=[]; s.sel={}; }
+function tNorm(s){ s.table=(s.table||[]).filter(x=>x&&x.length); s.pool=s.pool||[]; s.racks=s.racks||{}; s.tsel=s.tsel||[]; s.sel=s.sel||{}; s.opened=s.opened||{}; }
+function tChanged(s,p){ return JSON.stringify(s.table)!==s.baseT || JSON.stringify(s.racks[p])!==s.baseR; }
+function tSelected(r,p){ const s=r.s; return {rack:(s.sel[p]||[]).filter(t=>s.racks[p].includes(t)), table:(s.tsel||[]).filter(t=>s.table.some(x=>x.includes(t)))}; }
+function tTake(r,p,list){ // remove tiles from rack/table, return them
+  const s=r.s;
+  s.racks[p]=s.racks[p].filter(t=>!list.includes(t));
+  s.table=s.table.map(x=>x.filter(t=>!list.includes(t))).filter(x=>x.length);
+  s.tsel=[]; s.sel[p]=[];
+  return list;
+}
+const tSort=ts=>{ const f=tFit(ts); return f?f.tiles:[...ts].sort((a,b)=>tNum(a)-tNum(b)||TCOL.indexOf(tCol(a))-TCOL.indexOf(tCol(b))); };
+function tPoints(ts){ return ts.reduce((a,t)=>a+(tIsJ(t)?30:tNum(t)),0); }
+function tilesInit(r){
+  const s=r.s, pool=[];
+  for(let k=0;k<2;k++) for(const c of TCOL) for(let n=1;n<=13;n++) pool.push(`${n}${c}~${k}`);
+  pool.push('J~0','J~1');
+  for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
+  s.racks={}; r.order.forEach(p=>s.racks[p]=pool.splice(0,14));
+  s.pool=pool; s.table=[]; s.opened={}; r.turn=(r.round||0)%r.order.length; r.round=(r.round||0)+1;
+  tStart(r);
+}
+function tilesApply(r,pid,a){
+  const s=r.s; tNorm(s); const me=nameOf(r,pid);
+  switch(a.type){
+    case 'tsel':{ if(!s.table.some(x=>x.includes(a.id))) throw new Error('Tile not on the table');
+      if(!s.opened[pid]) throw new Error(`${me} must open (30+ points from your own tiles) before using table tiles`);
+      s.tsel=s.tsel.includes(a.id)?s.tsel.filter(t=>t!==a.id):[...s.tsel,a.id]; return r; }
+    case 'toSet': case 'newSet':{
+      const sel=tSelected(r,pid), list=[...sel.rack,...sel.table];
+      if(!list.length) throw new Error(`${me}: select tiles on your phone (or on the table) first`);
+      if(a.type==='toSet'){
+        const target=s.table[a.i]; if(!target) throw new Error('That set is gone');
+        if(!s.opened[pid] && JSON.parse(s.baseT).some(b=>JSON.stringify(b)===JSON.stringify(target))) throw new Error(`${me} must open before adding to sets already on the table`);
+        const keep=target.filter(t=>!list.includes(t));
+        tTake(r,pid,list);
+        const idx=s.table.findIndex(x=>JSON.stringify(x)===JSON.stringify(keep));
+        if(idx>=0) s.table[idx]=tSort([...keep,...list]); else s.table.push(tSort([...keep,...list]));
+      } else { tTake(r,pid,list); s.table.push(tSort(list)); }
+      return r; }
+    case 'toRack':{
+      const base=JSON.parse(s.baseR), back=(s.tsel||[]).filter(t=>base.includes(t));
+      if(!back.length) throw new Error('Only tiles that came from your own rack this turn can go back');
+      tTake(r,pid,back); s.racks[pid].push(...back); return r; }
+    case 'reset': s.table=JSON.parse(s.baseT); s.racks[pid]=JSON.parse(s.baseR); s.tsel=[]; s.sel[pid]=[]; return r;
+    case 'draw':{
+      s.table=JSON.parse(s.baseT); s.racks[pid]=JSON.parse(s.baseR);
+      if(s.pool.length){ s.racks[pid].push(s.pool.pop()); addLog(r,`${me} drew a tile.`); } else addLog(r,`${me} passed (no tiles left).`);
+      nextTurn(r); tStart(r); return r; }
+    case 'done':{
+      const base=JSON.parse(s.baseR), played=base.filter(t=>!s.racks[pid].includes(t));
+      if(!played.length) throw new Error('Play at least one tile from your rack – or tap Draw');
+      const bad=s.table.findIndex(x=>!tFit(x));
+      if(bad>=0) throw new Error('A set on the table is not valid (shown in red) – fix it or tap Undo turn');
+      if(!s.opened[pid]){
+        const baseT=JSON.parse(s.baseT).map(x=>JSON.stringify(tSort(x)));
+        const now=s.table.map(x=>JSON.stringify(x));
+        if(!baseT.every(b=>{const i=now.indexOf(b); if(i<0) return false; now.splice(i,1); return true;})) throw new Error('Before opening you may not change sets already on the table');
+        const newSets=s.table.filter(x=>x.every(t=>played.includes(t)));
+        const pts=newSets.reduce((a,x)=>{const f=tFit(x); return a+f.vals.reduce((b,v)=>b+v,0);},0);
+        if(pts<30) throw new Error(`Opening must be 30+ points – you have ${pts}`);
+        s.opened[pid]=true; addLog(r,`🎉 ${me} opened with ${pts} points!`);
+      } else addLog(r,`${me} played ${played.length} tile${played.length>1?'s':''}.`);
+      s.table=s.table.map(tSort);
+      if(!s.racks[pid].length){
+        let total=0; r.order.forEach(p=>{ if(p===pid) return; const v=tPoints(s.racks[p]); total+=v; r.players[p].score=(r.players[p].score||0)-v; });
+        r.players[pid].score=(r.players[pid].score||0)+total;
+        win(r,pid,`🏆 ${me} played all their tiles! +${total}`); return r;
+      }
+      nextTurn(r); tStart(r); return r; }
+  }
+  throw new Error('Unknown move');
+}
 // LOGIC-END
 
 const RULES={
@@ -307,6 +422,13 @@ const RULES={
   ludo:['Each player has 4 tokens in their corner base.','Tap <b>Roll</b> on your phone. You need a <b>6</b> to bring a token out.','Then tap the <b>glowing token</b> on the tablet that you want to move. (If there\'s only one choice it moves by itself.)','Go once around the board and up your coloured lane into the middle.','Land on another player\'s token to <b>knock it back</b> to base – except on the ★ star and coloured start squares, which are safe.','Roll a 6, knock someone out, or get a token home: <b>roll again</b>.','You need the exact number to get home. First to get all 4 home wins.'],
   connect4:['2 players, Red and Yellow.','On your turn, tap a <b>column</b> on the tablet to drop your disc.','First to get <b>4 in a row</b> – across, up or diagonal – wins.'],
   draughts:['Red goes first and moves up the board. White moves down.','Tap one of your pieces on the tablet, then tap a <b>gold dot</b> to move there.','Pieces move one square diagonally forward. Jump over an opponent\'s piece to capture it.','<b>Jumping is compulsory</b> – if you can jump, you must. Keep jumping with the same piece if you can.','Reach the far side to become a 👑 <b>king</b> – kings move forwards and backwards.','Win by capturing all your opponent\'s pieces or leaving them with no moves.'],
+  tiles:['106 tiles: numbers 1–13 in 4 colours (two of each) plus 2 jokers. Everyone starts with 14 tiles on their phone.',
+    '<b>Runs:</b> 3+ numbers in a row, same colour (1 is low, no 13-1). <b>Groups:</b> 3–4 of the same number, all different colours. Jokers stand in for any tile.',
+    '<b>Opening:</b> your first play must be new sets from your own tiles worth <b>30+ points</b> (add up the numbers).',
+    'After you\'ve opened you can rearrange anything on the table – split runs, add to groups, move tiles between sets – as long as every set is valid when you finish.',
+    '<b>How to play on the tablet:</b> select tiles on your phone and/or tap tiles on the table, then tap <b>＋</b> on a set to add them, or <b>New set</b>. Tap <b>✓ Done</b> to end your turn.',
+    'Can\'t or don\'t want to play? Tap <b>Draw tile</b>. <b>Undo turn</b> puts everything back.',
+    'First to empty their rack wins the round and scores everyone else\'s leftover tiles (joker = 30). Others lose their leftover points.'],
   battleships:['Your fleet is on <b>your phone</b> – keep it hidden! Tap <b>Shuffle</b> until you like the layout, then <b>Ready</b>.','Fleet: Carrier 5, Battleship 4, Cruiser 3, Submarine 3, Destroyer 2.','On your turn, tap a square on the <b>other player\'s grid</b> on the tablet to fire.','Red = hit, dot = miss. Sunk ships turn dark red.','Sink the whole enemy fleet to win.']
 };
 
@@ -316,6 +438,7 @@ function toast(m){toastEl.textContent=m;toastEl.classList.add('show');clearTimeo
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch{return d;}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch{}},del(k){try{localStorage.removeItem(k);}catch{}}};
 let pid=LS.get('rummyPid',null); if(!pid){pid='p'+Math.random().toString(36).slice(2,10);LS.set('rummyPid',pid);}
+let tSortMode=LS.get('tileSort','colour');
 let FB=null,db=null,roomRef=null,unsub=null,room=null,code=null,role=null,showRules=false,wasMyTurn=false,dPick=-1;
 const DICE=['','⚀','⚁','⚂','⚃','⚄','⚅'];
 
@@ -451,6 +574,29 @@ function bsView(r){
       ${isTarget?`<div style="margin-top:6px;color:var(--gold);font-weight:800">${esc(nameOf(r,cur))}: tap here to fire</div>`:''}</div>`; }).join('')}</div>`;
 }
 
+function tileHTML(t,{cls='',attrs=''}={}){
+  if(tIsJ(t)) return `<div class="tile joker ${cls}" ${attrs}>☺</div>`;
+  return `<div class="tile ${cls}" ${attrs} style="color:${TCOLOR[tCol(t)]}">${tNum(t)}</div>`;
+}
+function tilesView(r){
+  const s=r.s; tNorm(s); const cur=r.order[r.turn], playing=r.status==='playing';
+  const sel=tSelected(r,cur), tsel=new Set(sel.table), nSel=sel.rack.length+sel.table.length;
+  const tw=window.innerWidth>900?50:38;
+  let info='';
+  if(playing){
+    const base=JSON.parse(s.baseR||'[]'), played=base.filter(t=>!s.racks[cur].includes(t));
+    if(!s.opened[cur]){ const pts=s.table.filter(x=>x.every(t=>played.includes(t))).reduce((a,x)=>{const f=tFit(x);return a+(f?f.vals.reduce((b,v)=>b+v,0):0);},0); info=`Opening: <b>${pts}</b> / 30 points · `; }
+    info+=`Selected: <b>${sel.rack.length}</b> from rack, <b>${sel.table.length}</b> from table · Played this turn: <b>${played.length}</b>`;
+  }
+  const sets=s.table.map((x,i)=>`<div class="tset ${tFit(x)?'':'bad'}">${x.map(t=>tileHTML(t,{cls:tsel.has(t)?'tsel':'',attrs:playing?`data-act="tsel" data-id="${t}"`:''})).join('')}${playing?`<button class="plus ${nSel?'glow':''}" data-act="toSet" data-i="${i}">＋</button>`:''}</div>`).join('');
+  const ctrl=playing?`<div class="tctrl">
+      <button class="${nSel?'glow':''}" data-act="newSet">➕ New set</button>
+      <button class="ghost" data-act="toRack">↩ Back to rack</button>
+      <button class="ghost" data-act="tReset">⟲ Undo turn</button>
+      <button class="ghost" data-act="tDraw">🂠 Draw tile (${s.pool.length})</button>
+      <button data-act="tDone" style="background:#2fae4e;color:#fff">✓ Done</button></div><div class="muted" style="text-align:center">${info}</div>`:'';
+  return `<div class="tilestable" style="--tw:${tw}px">${ctrl}<div class="tsets">${sets||'<div class="muted">The table is empty – the first player to open puts sets here.</div>'}</div></div>`;
+}
 function turnHint(r){
   const cur=r.order[r.turn], s=r.s;
   switch(r.game){
@@ -458,6 +604,7 @@ function turnHint(r){
     case 'ludo': return s.phase==='move'?`Rolled ${s.dice} – tap a glowing token`:'Tap Roll on your phone';
     case 'connect4': return 'Tap a column to drop your disc';
     case 'draughts': return r.s.lock>=0?'Keep jumping!':'Tap a piece, then a gold dot';
+    case 'tiles': return s.opened&&s.opened[cur]?'Select tiles on your phone (or tap table tiles), then ＋ a set or New set. ✓ Done when finished.':'Open with 30+ points: select tiles on your phone, tap New set for each set, then ✓ Done';
     case 'battleships': return s.phase==='setup'?'Place fleets on your phones':`Fire at ${esc(nameOf(r,r.order.find(p=>p!==cur)))}'s waters`;
   }
   return '';
@@ -465,13 +612,13 @@ function turnHint(r){
 function renderTable(){
   const r=room, g=GAMES[r.game];
   const chips=r.order.map((p,i)=>`<div class="pchip ${r.status==='playing'&&r.turn===i?'turn':''}"><span class="dot" style="background:${r.game==='connect4'?(i?COLORS[2]:COLORS[0]):r.game==='draughts'?(i?'#f4f1e8':'#d12d2d'):colorOf(r,p)}"></span>
-    <div><b>${esc(nameOf(r,p))}</b><div class="muted">${r.players[p].wins||0} win${r.players[p].wins===1?'':'s'}</div></div>
+    <div><b>${esc(nameOf(r,p))}</b><div class="muted">${r.game==='tiles'?`${r.status!=='lobby'&&r.s.racks?r.s.racks[p].length+' tiles · ':''}${r.players[p].score||0} pts`:`${r.players[p].wins||0} win${r.players[p].wins===1?'':'s'}`}</div></div>
     ${r.status==='lobby'?`<button class="ghost" style="padding:4px 8px;font-size:12px" data-act="kick" data-p="${p}">✕</button>`:''}</div>`).join('');
   let body='';
   if(r.status==='lobby') body=lobbyHTML(r);
   else {
     const cur=r.order[r.turn];
-    const view={snakes:snakesView,ludo:ludoView,connect4:c4View,draughts:draughtsView,battleships:bsView}[r.game](r);
+    const view={snakes:snakesView,ludo:ludoView,connect4:c4View,draughts:draughtsView,battleships:bsView,tiles:tilesView}[r.game](r);
     const banner=r.status==='over'?`<div class="banner"><h2>${r.winner?`🏆 ${esc(nameOf(r,r.winner))} wins!`:'Game over'}</h2><div class="row"><button class="alt" data-act="start">Play again</button><button class="ghost" style="color:#2a2000;background:rgba(0,0,0,.1)" data-act="lobby">Choose another game</button></div></div>`
       :`<div class="turnbar"><span class="dot" style="display:inline-block;vertical-align:middle;background:${r.game==='connect4'?(r.turn?COLORS[2]:COLORS[0]):r.game==='draughts'?(r.turn?'#f4f1e8':'#d12d2d'):colorOf(r,cur)}"></span> ${esc(nameOf(r,cur))}'s turn<small>${turnHint(r)}</small></div>`;
     const dice=(r.game==='snakes'||r.game==='ludo')&&r.s.dice?`<div class="die">${DICE[r.s.dice]}</div>`:'';
@@ -502,6 +649,15 @@ function renderPlayer(){
     controls=`${r.s.dice?`<div class="row"><div class="die small">${DICE[r.s.dice]}</div></div>`:''}<button class="rollbtn" data-act="roll" ${canRoll?'':'disabled'}>🎲 Roll</button>`;
     if(r.game==='snakes') controls+=`<div class="muted" style="text-align:center">You're on square <b>${r.s.pos[pid]||0}</b></div>`;
     if(r.game==='ludo') controls+=`<div class="muted" style="text-align:center">Home: <b>${r.s.tok[pid].filter(x=>x===56).length}</b>/4 · Out: <b>${r.s.tok[pid].filter(x=>x>=0&&x<56).length}</b></div>`;
+  } else if(r.game==='tiles'){
+    const s=r.s; tNorm(s);
+    const rack=s.racks[pid]||[], sel=new Set(s.sel[pid]||[]);
+    const sorted=[...rack].sort(tSortMode==='colour'?(a,b)=>(TCOL.indexOf(tCol(a))-TCOL.indexOf(tCol(b)))||tNum(a)-tNum(b):(a,b)=>(tNum(a)||99)-(tNum(b)||99)||TCOL.indexOf(tCol(a))-TCOL.indexOf(tCol(b)));
+    const tw=Math.min(Math.floor((window.innerWidth-60)/7),58);
+    small=myTurn?(s.opened[pid]?'Select tiles, then tap ＋ or New set on the tablet':'Open with 30+: select a set, tap New set on the tablet'):'You can plan while you wait';
+    controls=`<div class="rack" style="--tw:${tw}px">${sorted.map(t=>tileHTML(t,{cls:sel.has(t)?'tsel':'',attrs:`data-act="rsel" data-id="${t}"`})).join('')||'<span>Empty!</span>'}</div>
+      <div class="row"><button class="ghost" data-act="tSort">Sort: ${tSortMode==='colour'?'colour':'number'}</button><button class="ghost" data-act="rClear" ${sel.size?'':'disabled'}>Clear</button></div>
+      <div class="muted" style="text-align:center">${rack.length} tiles · ${s.opened[pid]?'Opened ✓':'Not opened yet (need 30)'} · ${r.players[pid].score||0} pts · ${sel.size} selected</div>`;
   } else if(r.game==='battleships'){
     const s=r.s, gs=Math.min(window.innerWidth-24,420);
     if(s.phase==='setup'){
@@ -552,6 +708,17 @@ document.addEventListener('click',async e=>{
     case 'ludo': act({type:'ludo',t:+el.dataset.t},true); return;
     case 'drop': if(room.status==='playing') act({type:'drop',col:+el.dataset.c},true); return;
     case 'fire': if(room.status==='playing') act({type:'fire',cell:+el.dataset.i},true); return;
+    case 'tsel': act({type:'tsel',id:el.dataset.id},true); return;
+    case 'toSet': act({type:'toSet',i:+el.dataset.i},true); return;
+    case 'newSet': act({type:'newSet'},true); return;
+    case 'toRack': act({type:'toRack'},true); return;
+    case 'tReset': act({type:'reset'},true); return;
+    case 'tDraw': act({type:'draw'},true); return;
+    case 'tDone': act({type:'done'},true); return;
+    case 'rsel':{ const cur=new Set((room.s.sel||{})[pid]||[]), id=el.dataset.id; cur.has(id)?cur.delete(id):cur.add(id);
+      FB.set(FB.ref(db,`rooms/b_${code}/s/sel/${pid}`),[...cur]); return; }
+    case 'rClear': FB.set(FB.ref(db,`rooms/b_${code}/s/sel/${pid}`),null); return;
+    case 'tSort': tSortMode=tSortMode==='colour'?'number':'colour'; LS.set('tileSort',tSortMode); render(); return;
     case 'dsq':{
       if(room.status!=='playing') return;
       const i=+el.dataset.i, side=room.turn===0?'r':'w', ch=room.s.b[i];
