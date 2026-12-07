@@ -6,6 +6,7 @@
 import * as IB from './island.js?v=1';
 import * as CQ from './conquest.js?v=1';
 import * as MJ from './mahjong.js?v=1';
+import * as PT from './property.js?v=1';
 
 export const LEVELS=['easy','medium','hard'];
 export const LEVEL_NAME={easy:'Easy',medium:'Medium',hard:'Hard'};
@@ -24,6 +25,10 @@ export function who(r){
   if(r.game==='island'){
     if(s.phase==='discard'){ return Object.keys(s.disc||{}).find(p=>isBot(r,p))||null; }
     if(s.phase==='main'&&s.offer&&!isBot(r,cur)){ return r.order.find(p=>p!==cur&&isBot(r,p)&&!(s.offer.no||[]).includes(p))||null; }
+  }
+  if(r.game==='property'){
+    const debt=r.order.find(p=>isBot(r,p)&&!s.out?.[p]&&(s.cash||{})[p]<0); if(debt) return debt;
+    if(s.trade){ return isBot(r,s.trade.to)?s.trade.to:null; }
   }
   return isBot(r,cur)?cur:null;
 }
@@ -54,6 +59,7 @@ export function move(r,bp,L){
     case 'island': return island(r,bp,level);
     case 'conquest': return CQ.botMove(r,bp,level);
     case 'mahjong': return MJ.botMove(r,bp,level);
+    case 'property': return property(r,bp,level);
   }
   return null;
 }
@@ -70,6 +76,8 @@ export function fallback(r,bp,L){
       if(s.phase==='main') return s.mode?{type:'ibMode',mode:null}:{type:'ibEnd'};
       if(s.phase==='roll') return {type:'ibRoll'};
       return null;
+    case 'property': { PT.N(r); if(s.cash[bp]<0) return {type:'ptBankrupt'}; if(s.trade&&s.trade.to===bp) return {type:'ptTradeNo'};
+      return s.phase==='buy'?{type:'ptPass'}:s.phase==='roll'?{type:'ptRoll'}:{type:'ptEnd'}; }
     case 'chess': { const m=L.cLegal(s,r.turn===0?'w':'b'); return m.length?{type:'cmove',from:m[0][0],to:m[0][1]}:null; }
     case 'draughts': { const m=L.dMoves(s.b,r.turn===0?'r':'w',s.lock); return m.length?{type:'dmove',from:m[0][0],to:m[0][1]}:null; }
     case 'connect4': { for(let c=0;c<7;c++) if(s.g[c]==='.') return {type:'drop',col:c}; return null; }
@@ -423,3 +431,101 @@ function islandMain(r,bp,level,mine){
   return {type:'ibEnd'};
 }
 function missing(h,c){ const out=[]; Object.entries(c).forEach(([k,n])=>{ for(let i=(h[k]||0);i<n;i++) out.push(k); }); return out; }
+
+/* ================= Mzansi Moguls (property) ================= */
+const RESERVE={easy:4000,medium:2500,hard:1500};
+function groupBonus(g){ return PT.GROUP_SQ[g].reduce((a,i)=>a+PT.SQ[i].p,0); }
+// does p own the whole group of square i if ownership is changed as given?
+function completes(s,p,i,owns){ const q=PT.SQ[i]; if(q.t!=='st') return false; return PT.GROUP_SQ[q.g].every(j=>(owns[j]??PT.owner(s,j))===p); }
+function property(r,bp,level){
+  const s=PT.N(r), cash=s.cash[bp], reserve=RESERVE[level];
+  // 1. in debt: sell buildings, then mortgage, else go bankrupt
+  if(cash<0){
+    const mine=PT.ownedBy(s,bp);
+    const sell=mine.filter(i=>PT.canSell(r,bp,i)).sort((a,b)=>PT.houses(s,b)-PT.houses(s,a)||PT.SQ[a].hc-PT.SQ[b].hc)[0];
+    const mort=mine.filter(i=>PT.canMort(r,bp,i)).sort((a,b)=>{ const fa=PT.SQ[a].t==='st'&&PT.fullSet(s,PT.SQ[a].g,bp), fb=PT.SQ[b].t==='st'&&PT.fullSet(s,PT.SQ[b].g,bp); return (fa-fb)||PT.SQ[a].p-PT.SQ[b].p; })[0];
+    // prefer mortgaging a lone street over breaking up houses, unless that street is part of a built set
+    if(mort!=null&&!(PT.SQ[mort].t==='st'&&PT.fullSet(s,PT.SQ[mort].g,bp))) return {type:'ptMort',sq:mort};
+    if(sell!=null) return {type:'ptSell',sq:sell};
+    if(mort!=null) return {type:'ptMort',sq:mort};
+    return {type:'ptBankrupt'};
+  }
+  // 2. answer a deal offered to me
+  if(s.trade&&s.trade.to===bp) return {type:judgeDeal(r,bp,level)?'ptTradeYes':'ptTradeNo'};
+  if(PT.cur(r)!==bp) return null;
+  // 3. my turn
+  if(s.phase==='buy'){ const i=s.pos[bp], q=PT.SQ[i], left=cash-q.p;
+    if(left<0) return {type:'ptPass'};
+    const mineSet=q.t==='st'&&completes(s,bp,i,{[i]:bp});
+    const block=q.t==='st'&&PT.GROUP_SQ[q.g].some(j=>j!==i&&PT.owner(s,j)&&PT.owner(s,j)!==bp)&&PT.GROUP_SQ[q.g].filter(j=>j!==i).every(j=>{ const o=PT.owner(s,j); return o&&o!==bp&&o===PT.owner(s,PT.GROUP_SQ[q.g].find(k=>k!==i)); });
+    let buy;
+    if(level==='easy') buy=left>=1000&&Math.random()<.75;
+    else if(mineSet||(level==='hard'&&block)) buy=left>=0;
+    else if(level==='medium') buy=left>=2500||(q.t==='tr'&&left>=1500);
+    else buy=left>=(s.n<4*r.order.length?500:1500);
+    return {type:buy?'ptBuy':'ptPass'}; }
+  const m=manage(r,bp,level,reserve); if(m) return m;
+  if(s.phase!=='buy'&&!s.trade&&!(s.jail[bp]&&s.phase==='roll')){ const d=propose(r,bp,level,reserve); if(d) return d; }
+  if(s.phase==='roll'){
+    if(s.jail[bp]){ const unowned=PT.BUYABLE.filter(i=>!PT.owner(s,i)).length;
+      const wantOut=level==='easy'?false:level==='medium'?(cash>3000&&unowned>6):unowned>8;
+      if(wantOut&&s.free[bp].length) return {type:'ptFree'};
+      if(wantOut&&cash>=PT.FINE+reserve) return {type:'ptFine'}; }
+    return {type:'ptRoll'}; }
+  return {type:'ptEnd'};
+}
+function manage(r,bp,level,reserve){
+  const s=r.s, cash=s.cash[bp], mine=PT.ownedBy(s,bp);
+  if(level==='easy'&&Math.random()<.4) return null;
+  // build: best rent jump per rand
+  let best=null,bv=0;
+  mine.forEach(i=>{ if(!PT.canBuild(r,bp,i)) return; const q=PT.SQ[i]; if(cash-q.hc<reserve) return; const h=PT.houses(s,i);
+    const v=(q.rent[h+1]-(h?q.rent[h]:q.rent[0]*2))/q.hc+(level==='hard'&&h<3?1:0); if(v>bv){bv=v;best=i;} });
+  if(best!=null) return {type:'ptBuild',sq:best};
+  // pay off mortgages when comfortable (full-set streets first)
+  const um=mine.filter(i=>PT.isMort(s,i)&&cash-PT.unmortCost(i)>=reserve*1.5).sort((a,b)=>{ const f=i=>PT.SQ[i].t==='st'&&PT.fullSet(s,PT.SQ[i].g,bp)?0:1; return f(a)-f(b)||PT.SQ[a].p-PT.SQ[b].p; })[0];
+  if(um!=null) return {type:'ptUnmort',sq:um};
+  return null;
+}
+// try to complete a colour set by trading: swap sets with someone, or buy the missing streets
+function propose(r,bp,level,reserve){
+  const s=r.s, last=(s.bAsk||{})[bp]; if(last!=null&&s.n-last<3*r.order.length) return null;
+  if(level==='easy'&&Math.random()<.5) return null;
+  const want={}; // other player -> groups where they hold every street I'm missing
+  Object.entries(PT.GROUP_SQ).forEach(([g,list])=>{ if(list.some(i=>PT.houses(s,i))) return;
+    const miss=list.filter(i=>PT.owner(s,i)!==bp); if(!miss.length||miss.length===list.length) return;
+    const o=PT.owner(s,miss[0]); if(!o||s.out[o]||!miss.every(i=>PT.owner(s,i)===o)) return;
+    (want[o]=want[o]||[]).push({g,miss}); });
+  const val=i=>PT.isMort(s,i)?PT.SQ[i].p/2:PT.SQ[i].p;
+  for(const [o,gs] of Object.entries(want)){
+    // swap: something they need from me
+    for(const {g:g2,miss:m2} of Object.entries(PT.GROUP_SQ).map(([g,list])=>({g,miss:list.filter(i=>PT.owner(s,i)!==o)}))){
+      if(PT.GROUP_SQ[g2].some(i=>PT.houses(s,i))||!m2.length||m2.length===PT.GROUP_SQ[g2].length||!m2.every(i=>PT.owner(s,i)===bp)) continue;
+      const {g,miss}=gs[0]; if(g===g2) continue;
+      const diff=miss.reduce((a,i)=>a+val(i),0)-m2.reduce((a,i)=>a+val(i),0);
+      const extra=Math.max(0,groupBonus(g)-groupBonus(g2)); let cash=Math.round((diff+extra*(level==='hard'?.6:.4))/100)*100;
+      if(cash>0&&s.cash[bp]-cash<reserve) continue; if(cash<0&&(s.cash[o]||0)<-cash) cash=0;
+      return {type:'ptTrade',to:o,give:m2,get:miss,cash}; }
+    // buy outright
+    const {g,miss}=gs[0]; const mult={easy:.8,medium:1.1,hard:1.3}[level];
+    const cash=Math.round((miss.reduce((a,i)=>a+val(i),0)+groupBonus(g)*mult+500)/100)*100;
+    if(s.cash[bp]-cash>=reserve+1000) return {type:'ptTrade',to:o,give:[],get:miss,cash};
+  }
+  return null;
+}
+function judgeDeal(r,bp,level){
+  const s=r.s, t=r.s.trade, other=t.from, owns={};
+  t.give.forEach(i=>owns[i]=bp); t.get.forEach(i=>owns[i]=other);
+  const val=i=>PT.isMort(s,i)?PT.SQ[i].p/2:PT.SQ[i].p;
+  let gain=t.give.reduce((a,i)=>a+val(i),0)-t.get.reduce((a,i)=>a+val(i),0)+t.cash;
+  if(t.cash<0&&s.cash[bp]<-t.cash) return false;
+  const factor={easy:.3,medium:.7,hard:1}[level];
+  const groups=new Set([...t.give,...t.get].filter(i=>PT.SQ[i].t==='st').map(i=>PT.SQ[i].g));
+  groups.forEach(g=>{ const i=PT.GROUP_SQ[g][0];
+    const meBefore=PT.fullSet(s,g,bp), meAfter=completes(s,bp,i,owns), themBefore=PT.fullSet(s,g,other), themAfter=completes(s,other,i,owns);
+    if(meAfter&&!meBefore) gain+=groupBonus(g)*(level==='easy'?.5:1);
+    if(meBefore&&!meAfter) gain-=groupBonus(g)*1.5;
+    if(themAfter&&!themBefore) gain-=groupBonus(g)*factor; });
+  const need={easy:-300,medium:100,hard:600}[level];
+  return gain>=need;
+}
