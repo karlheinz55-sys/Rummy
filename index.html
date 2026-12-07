@@ -39,6 +39,19 @@
   .suits{display:flex;gap:10px}
   .suits button{font-size:40px;padding:8px 18px;background:#fff}
   .suitbadge{font-size:28px;background:#fff;border-radius:10px;padding:2px 10px;margin-top:4px}
+  /* colour clash */
+  .card.cc{background:var(--cc);color:#fff;border:calc(var(--w)*.06) solid #fff}
+  .card.cc .dia{position:absolute;left:50%;top:50%;width:calc(var(--w)*.62);height:calc(var(--w)*.62);transform:translate(-50%,-50%) rotate(45deg);background:#fff;border-radius:calc(var(--w)*.12);box-shadow:inset 0 0 0 calc(var(--w)*.04) rgba(0,0,0,.12)}
+  .card.cc .cv{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:calc(var(--w)*.4);color:var(--cc);line-height:1}
+  .card.cc .ck{position:absolute;left:calc(var(--w)*.07);top:calc(var(--w)*.03);font-weight:900;font-size:calc(var(--w)*.2);line-height:1.05;text-shadow:0 1px 2px rgba(0,0,0,.5);text-align:center}
+  .card.cc .ck2{left:auto;top:auto;right:calc(var(--w)*.07);bottom:calc(var(--w)*.03);transform:rotate(180deg)}
+  .card.cc.wild{background:conic-gradient(#d7263d 0 25%,#1b6fd1 0 50%,#2a9d3a 0 75%,#f2b705 0)}
+  .card.cc.wild .cv{color:#222}
+  .colours{display:flex;gap:10px}
+  .colours button{width:76px;height:76px;border:4px solid #fff;font-size:30px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+  .ccbadge{border-radius:10px;padding:4px 12px;margin-top:4px;font-weight:800;color:#fff;border:2px solid #fff;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+  .dirbadge{font-size:15px;background:var(--panel);border-radius:12px;padding:8px 12px;text-align:center}
+  .dirbadge b{font-size:34px;display:block;line-height:1}
   .modal .box{background:#123d2b;border-radius:18px;padding:18px 20px;max-width:620px;max-height:88vh;overflow:auto;line-height:1.45}
   .modal li{margin:6px 0}
 
@@ -151,9 +164,10 @@ const GAMES={
   kalooki:{name:'Kalooki',blurb:'2 decks + jokers, 13 cards. Open with 40+ points. Low score wins.',min:2,max:4,minRun:3,dupSuits:false,decks:2,jokers:4,hand:13,open:true,target:150,score:'low'},
   contract:{name:'Contract Rummy',blurb:'7 rounds, a different contract each round. Jokers wild. Low score wins.',min:2,max:4,minRun:4,dupSuits:true,decks:2,jokers:4,contract:true,rounds:7,score:'low'},
   eights:{name:'Crazy Eights',blurb:'Match the suit or number. 8s are wild. First to empty their hand.',min:2,max:4,eights:true,score:'high'},
-  fish:{name:'Go Fish',blurb:'Ask other players for cards and collect sets of four. Great with kids.',min:2,max:4,fish:true,score:'high'}
+  fish:{name:'Go Fish',blurb:'Ask other players for cards and collect sets of four. Great with kids.',min:2,max:4,fish:true,score:'high'},
+  clash:{name:'Colour Clash',blurb:'Match the colour or number. Block, Flip, +2 and Rainbow cards. Shout "Clash!" on your last card.',min:2,max:6,clash:true,score:'high',target:500}
 };
-const DEFAULT_OPTS={standard:{hand:'auto',jokers:'off'},r500:{hand:'auto',jokers:'off'},gin:{},kalooki:{open:'40'},contract:{},eights:{},fish:{}};
+const DEFAULT_OPTS={standard:{hand:'auto',jokers:'off'},r500:{hand:'auto',jokers:'off'},gin:{},kalooki:{open:'40'},contract:{},eights:{},fish:{},clash:{target:'500',call:'on'}};
 const CONTRACTS=[
   {s:2,r:0,hand:10,label:'2 sets'},{s:1,r:1,hand:10,label:'1 set + 1 run'},{s:0,r:2,hand:10,label:'2 runs'},
   {s:3,r:0,hand:10,label:'3 sets'},{s:2,r:1,hand:12,label:'2 sets + 1 run'},{s:1,r:2,hand:12,label:'1 set + 2 runs'},{s:0,r:3,hand:12,label:'3 runs'}];
@@ -169,6 +183,7 @@ function handPts(c,game){
     case 'contract': return isJoker(c)?25:v===1?15:v>=10?10:5;
     case 'gin': return Math.min(v,10);
     case 'eights': return v===8?50:Math.min(v,10);
+    case 'clash': return ccPts(c);
     default: return isJoker(c)?15:Math.min(v,10);
   }
 }
@@ -266,6 +281,122 @@ function ginBestDiscard(hand){ // for 11-card hands: lowest deadwood after one d
   return best;
 }
 
+// ---- Colour Clash ----  card id: 'cc'+colour+value+'~'+n   colour R/B/G/Y, K = rainbow
+// values 0-9, S = Block (skip), F = Flip (reverse), D = +2, W = Rainbow, 4 = Rainbow +4
+const CC_COLS=['R','B','G','Y'];
+const CC_NAME={R:'Red',B:'Blue',G:'Green',Y:'Yellow',K:'Rainbow'};
+const CC_HEX={R:'#d7263d',B:'#1b6fd1',G:'#2a9d3a',Y:'#e0a800',K:'#444'};
+const CC_SHAPE={R:'●',B:'■',G:'▲',Y:'◆',K:'★'};
+const CC_GLYPH={S:'⊘',F:'⇄',D:'+2',W:'★',4:'+4'};
+const CC_ORDER='0123456789SFDW4';
+const isCC=c=>typeof c==='string'&&c.startsWith('cc');
+const ccCol=c=>c[2], ccVal=c=>c[3];
+function ccName(c){
+  const v=ccVal(c), col=ccCol(c);
+  if(v==='W') return 'Rainbow'; if(v==='4') return 'Rainbow +4';
+  return `${CC_NAME[col]} ${v==='S'?'Block':v==='F'?'Flip':v==='D'?'+2':v}`;
+}
+function ccPts(c){ const v=ccVal(c); return v==='W'||v==='4'?50:'SFD'.includes(v)?20:+v; }
+function ccDeck(){
+  const d=[];
+  for(const col of CC_COLS){
+    d.push(`cc${col}0~0`);
+    for(const v of '123456789SFD') for(let k=0;k<2;k++) d.push(`cc${col}${v}~${k}`);
+  }
+  for(let k=0;k<4;k++){ d.push(`ccKW~${k}`); d.push(`ccK4~${k}`); }
+  return d;   // 108 cards
+}
+function ccSort(cs,mode){
+  return [...cs].sort((a,b)=>{
+    const ca='RBGYK'.indexOf(ccCol(a))-'RBGYK'.indexOf(ccCol(b)), va=CC_ORDER.indexOf(ccVal(a))-CC_ORDER.indexOf(ccVal(b));
+    return mode==='suit'?(ca||va):(va||ca);
+  });
+}
+const ccTop=r=>r.discard[r.discard.length-1];
+function ccCanPlay(r,hand,c){
+  if(ccCol(c)==='K'){
+    if(ccVal(c)==='4') return !hand.some(x=>x!==c&&ccCol(x)===r.ccCol);
+    return true;
+  }
+  return ccCol(c)===r.ccCol||ccVal(c)===ccVal(ccTop(r));
+}
+function ccStep(r,k=1){ const n=r.order.length; r.turn=((r.turn+r.dir*k)%n+n*k)%n; r.phase='play'; r.took=null; }
+function ccNext(r){ const n=r.order.length; return r.order[((r.turn+r.dir)%n+n)%n]; }
+function ccDraw(r,p,k){
+  let got=0;
+  for(let i=0;i<k;i++){
+    if(!r.stock.length){
+      if(r.discard.length<=1) break;
+      const top=r.discard.pop(); r.stock=shuffle(r.discard); r.discard=[top];
+      addLog(r,'Discard pile shuffled back into the deck.');
+    }
+    r.hands[p].push(r.stock.pop()); got++;
+  }
+  if(r.hands[p].length>1) r.called[p]=false;
+  return got;
+}
+function dealClash(r){
+  const n=r.order.length;
+  r.round=(r.round||0)+1;
+  const deck=shuffle(ccDeck());
+  r.hands={}; r.order.forEach(p=>r.hands[p]=[]);
+  for(let i=0;i<7;i++) r.order.forEach(p=>r.hands[p].push(deck.pop()));
+  let i=deck.length-1; while(!/[0-9]/.test(ccVal(deck[i]))) i--;   // start on a number card
+  r.discard=deck.splice(i,1); r.stock=deck; r.melds=[];
+  r.ccCol=ccCol(r.discard[0]); r.dir=1; r.called={};
+  r.turn=(r.round-1)%n; r.phase='play'; r.took=null; r.mustUse=null; r.tookDiscard=false;
+  r.status='playing'; r.lastRound=null; r.log=[]; r.sel={}; r.stage={}; r.opened={}; r.melded={}; r.suit=null; r.books={}; r.asked=null;
+  addLog(r,`Round ${r.round} dealt. ${nameOf(r,r.order[r.turn])} goes first.`);
+}
+function applyClash(r,pid,a,hand,me,sel){
+  const n=r.order.length;
+  if(a.type==='drawStock'){
+    if(r.phase==='colour') throw new Error('Choose a colour first');
+    if(r.phase==='drawn'){ addLog(r,`${me} kept the card and passed.`); ccStep(r); return r; }
+    if(!ccDraw(r,pid,1)){ addLog(r,`${me} can't draw – passes.`); ccStep(r); return r; }
+    const c=hand[hand.length-1]; r.sel[pid]=[];
+    if(ccCanPlay(r,hand,c)){ r.phase='drawn'; r.took=c; addLog(r,`${me} drew a card – it can be played!`); return r; }
+    addLog(r,`${me} drew a card and passed.`); ccStep(r); return r;
+  }
+  if(a.type==='discard'){
+    if(r.phase==='colour') throw new Error('Choose a colour first');
+    if(sel.length!==1) throw new Error(`${me}: select 1 card on your phone, then tap the discard pile`);
+    const c=sel[0];
+    if(r.phase==='drawn'&&c!==r.took) throw new Error('You can only play the card you just drew – or tap Pass');
+    if(!ccCanPlay(r,hand,c)){
+      if(ccVal(c)==='4') throw new Error(`Rainbow +4 is only allowed when you have no ${CC_NAME[r.ccCol]} cards`);
+      throw new Error(`That doesn't match – play ${CC_NAME[r.ccCol]}, a ${CC_GLYPH[ccVal(ccTop(r))]||ccVal(ccTop(r))}, or a Rainbow. Or tap the deck.`);
+    }
+    removeCards(hand,[c]); r.discard.push(c); r.sel[pid]=[]; r.took=null;
+    if(ccCol(c)!=='K') r.ccCol=ccCol(c);
+    addLog(r,`${me} played ${ccName(c)}.`);
+    if(hand.length===1 && r.opts.call==='on' && !r.called[pid]){
+      ccDraw(r,pid,2); addLog(r,`📣 ${me} forgot to shout "Clash!" – draws 2.`);
+    }
+    const v=ccVal(c);
+    if(!hand.length){
+      if(v==='D'||v==='4'){ const t=ccNext(r), k=v==='D'?2:4; ccDraw(r,t,k); addLog(r,`${nameOf(r,t)} draws ${k}.`); }
+      endRound(r,pid); return r;
+    }
+    if(v==='W'||v==='4'){ r.phase='colour'; r.draw4=v==='4'; return r; }
+    if(v==='S'){ addLog(r,`⊘ ${nameOf(r,ccNext(r))} is blocked!`); ccStep(r,2); return r; }
+    if(v==='F'){
+      if(n===2){ addLog(r,`⇄ Flip – ${me} goes again.`); ccStep(r,2); return r; }
+      r.dir=-r.dir; addLog(r,`⇄ Direction flipped!`); ccStep(r); return r;
+    }
+    if(v==='D'){ const t=ccNext(r); ccDraw(r,t,2); addLog(r,`${nameOf(r,t)} draws 2 and misses a turn.`); ccStep(r,2); return r; }
+    ccStep(r); return r;
+  }
+  if(a.type==='colour'){
+    if(r.phase!=='colour') throw new Error('No colour to choose');
+    if(!CC_COLS.includes(a.col)) throw new Error('Pick a colour');
+    r.ccCol=a.col; addLog(r,`${me} chose ${CC_NAME[a.col]}.`);
+    if(r.draw4){ r.draw4=false; const t=ccNext(r); ccDraw(r,t,4); addLog(r,`${nameOf(r,t)} draws 4 and misses a turn.`); ccStep(r,2); return r; }
+    ccStep(r); return r;
+  }
+  throw new Error('In Colour Clash: tap the discard pile to play, or the deck to draw');
+}
+
 function norm(r){
   if(!r) return r;
   r.game=GAMES[r.game]?r.game:'standard';
@@ -280,7 +411,7 @@ function norm(r){
   });
   r.stock=r.stock||[]; r.discard=r.discard||[]; r.books=r.books||{};
   r.melds=(r.melds||[]).map(m=>({...m,cards:m.cards||[]}));
-  r.log=r.log||[];
+  r.log=r.log||[]; r.called=r.called||{}; r.dir=r.dir||1;
   return r;
 }
 const nameOf=(r,p)=>(r.players[p]&&r.players[p].name)||'?';
@@ -293,6 +424,7 @@ function handSize(r){
   if(g.gin) return 10;
   if(g.contract) return contractOf(r).hand;
   if(g.eights||g.fish) return n===2?7:5;
+  if(g.clash) return 7;
   if(g.hand) return g.hand;
   const h=r.opts.hand;
   if(h&&h!=='auto') return +h;
@@ -302,6 +434,7 @@ function handSize(r){
 function deal(r){
   const g=G(r), n=r.order.length;
   if(n<g.min||n>g.max) throw new Error(`${g.name} needs ${g.min===g.max?g.min:g.min+'–'+g.max} players`);
+  if(g.clash) return dealClash(r);
   r.round=(r.round||0)+1;
   const jokers=g.jokers||(r.opts.jokers==='on'?2:0);
   const deck=shuffle(newDeck(g.decks||1,jokers)), size=handSize(r);
@@ -334,8 +467,8 @@ function endRound(r,winner){
   r.status='roundover'; r.phase=null; r.took=null; r.mustUse=null; r.sel={}; r.stage={};
   addLog(r, winner?`🎉 ${nameOf(r,winner)} went out!`:'The stock ran out – round over.');
   let over=false;
-  if(g.target && g.score==='high' && r.order.some(p=>r.players[p].score>=g.target)) over=true;
-  if(g.target && g.score==='low' && r.order.some(p=>r.players[p].score>=g.target)) over=true;
+  const target=r.opts.target!=null?+r.opts.target:g.target;
+  if(target && r.order.some(p=>r.players[p].score>=target)) over=true;
   if(g.rounds && r.round>=g.rounds) over=true;
   if(over){ r.status='gameover'; r.champion=champion(r,g.score==='low'); }
 }
@@ -361,7 +494,7 @@ function endGin(r,knocker,discard){
   addLog(r,`${nameOf(r,knocker)} knocked – ${kind} ${nameOf(r,winner)} scores ${total}.`);
   if(r.players[winner].score>=G(r).target){ r.status='gameover'; r.champion=winner; }
 }
-const startPhase=r=>G(r).eights?'play':G(r).fish?'ask':'draw';
+const startPhase=r=>G(r).eights||G(r).clash?'play':G(r).fish?'ask':'draw';
 function nextTurn(r){ r.turn=(r.turn+1)%r.order.length; r.phase=startPhase(r); r.took=null; r.mustUse=null; r.tookDiscard=false; }
 // ---- Go Fish helpers ----
 function fishBooks(r,p){
@@ -392,7 +525,7 @@ function apply(r,pid,a){
     case 'join':
       if(r.players[pid]){ r.players[pid].name=a.name; return r; }
       if(r.status!=='lobby') throw new Error('Game already started. Ask the table to start a new game.');
-      if(r.order.length>=4) throw new Error('Table is full (4 players max)');
+      if(r.order.length>=6) throw new Error('Table is full (6 players max)');
       r.players[pid]={name:a.name,score:0}; r.order.push(pid); return r;
     case 'leave':
       if(r.status!=='lobby') throw new Error("You can't leave mid-game");
@@ -410,7 +543,7 @@ function apply(r,pid,a){
       deal(r); return r;
     case 'newgame':
       r.order.forEach(p=>r.players[p].score=0);
-      Object.assign(r,{round:0,status:'lobby',lastRound:null,champion:null,melds:[],hands:{},stock:[],discard:[],log:[],phase:null,took:null,sel:{},stage:{},opened:{},melded:{}});
+      Object.assign(r,{round:0,status:'lobby',lastRound:null,champion:null,melds:[],hands:{},stock:[],discard:[],log:[],phase:null,took:null,sel:{},stage:{},opened:{},melded:{},called:{},dir:1,ccCol:null,draw4:false});
       return r;
     case 'select':
       r.sel[pid]=(a.cards||[]).filter(c=>(r.hands[pid]||[]).includes(c)); return r;
@@ -423,12 +556,18 @@ function apply(r,pid,a){
       r.stage[pid]=[...r.stage[pid],cards]; r.sel[pid]=[]; return r;
     }
     case 'unstage': r.stage[pid]=[]; return r;
+    case 'call':
+      if(!g.clash||r.status!=='playing') throw new Error('Nothing to shout right now');
+      if((r.hands[pid]||[]).length>2) throw new Error('Only shout "Clash!" when you are down to your last 2 cards');
+      if(!r.called[pid]){ r.called[pid]=true; addLog(r,`📣 ${nameOf(r,pid)} shouts "Clash!"`); }
+      return r;
   }
   // ---- turn moves (made by tapping the table, on behalf of the player whose turn it is) ----
   if(r.status!=='playing') throw new Error('No round in progress');
   if(r.order[r.turn]!==pid) throw new Error(`It's ${nameOf(r,r.order[r.turn])}'s turn`);
   const hand=r.hands[pid], me=nameOf(r,pid), sel=r.sel[pid]||[];
   const needOpen=(g.open||g.contract)&&!r.opened[pid];
+  if(g.clash) return applyClash(r,pid,a,hand,me,sel);
   if(g.eights){
     if(a.type==='drawStock'){
       if(r.phase!=='play') throw new Error('Choose a suit first');
@@ -618,9 +757,19 @@ const RULES={
     '<b>Winning:</b> first to empty their hand scores the cards left in everyone else\'s hands: 8 = 50, J/Q/K = 10, A = 1, others face value.'],
   fish:['2 players get 7 cards, 3–4 players get 5. The rest go in the <b>pond</b>.','<b>Your turn:</b> select a card on your phone (that\'s the number you\'re asking for), then tap a <b>player</b> on the tablet to ask them for it.',
     'If they have any of that number, they all come to you – and you go again.','If not: <b>Go fish!</b> Tap the pond to draw. If you fish the number you asked for, go again. Otherwise it\'s the next player\'s turn.',
-    'Collect all 4 of a number to make a <b>book</b> – it is laid down automatically.','When all 13 books are made, <b>most books wins</b>.']
+    'Collect all 4 of a number to make a <b>book</b> – it is laid down automatically.','When all 13 books are made, <b>most books wins</b>.'],
+  clash:['2–6 players, 7 cards each. 108 cards in four colours (Red ●, Blue ■, Green ▲, Yellow ◆) plus Rainbow cards.',
+    '<b>Your turn:</b> play one card that matches the current <b>colour</b> or the <b>number/symbol</b> on top of the discard pile.',
+    "Can't or don't want to play? Tap the <b>deck</b> to draw 1. If it fits you may play it straight away, otherwise your turn passes (tap <b>Pass</b> to keep it).",
+    '<b>⊘ Block:</b> the next player misses their turn.','<b>⇄ Flip:</b> play changes direction. With 2 players it works like Block.',
+    '<b>+2:</b> the next player draws 2 and misses their turn.','<b>★ Rainbow:</b> play on anything, then choose the new colour on the tablet.',
+    '<b>+4 Rainbow:</b> choose the colour, and the next player draws 4 and misses their turn. Only allowed when you have no cards of the current colour.',
+    'No stacking: a +2 or +4 can\'t be passed on.',
+    '<b>Shout "Clash!":</b> when you have 2 cards, press <b>Clash!</b> on your phone before playing your second-last card. Forget, and you draw 2 as a penalty. (Can be switched off in the lobby.)',
+    '<b>Winning:</b> first to empty their hand scores everyone else\'s cards: numbers face value, Block/Flip/+2 = 20, Rainbow cards = 50. First to the target (500 by default) wins the game.']
 };
 const HOWTO={
+  clash:'Select 1 card on your phone, then tap the <b>discard pile</b> to play it. Tap the <b>deck</b> to draw. After a Rainbow, tap a colour. Press <b>Clash!</b> on your phone when you\'re down to 2 cards.',
   eights:'Select 1 card on your phone, then tap the <b>discard pile</b> to play it. Tap the <b>deck</b> to draw. After an 8, tap a suit.',
   fish:'Select a card on your phone, then tap the <b>player</b> you want to ask. On "Go fish", tap the <b>pond</b>.',
   gin:'Tap the <b>deck</b> or <b>discard</b> to draw. Select 1 card on your phone, then tap the <b>discard pile</b> – or <b>Knock</b>.'
@@ -645,6 +794,10 @@ let sortMode=LS.get('rummySort','suit'), wasMyTurn=false, showRules=false, busy=
 
 function cardHTML(c,{cls='',act='',extra=''}={}){
   const a=act?`data-act="${act}" data-c="${esc(c)}"`:'';
+  if(isCC(c)){
+    const col=ccCol(c), v=ccVal(c), gl=CC_GLYPH[v]||v, wild=col==='K';
+    return `<div class="card cc ${wild?'wild':''} ${cls}" style="--cc:${CC_HEX[col]}" ${a} ${extra}><span class="ck">${gl}${wild?'':'<br>'+CC_SHAPE[col]}</span><span class="dia"></span><span class="cv">${gl}</span><span class="ck ck2">${gl}${wild?'':'<br>'+CC_SHAPE[col]}</span></div>`;
+  }
   if(isJoker(c)) return `<div class="card joker ${cls}" ${a} ${extra}><span class="jk">★</span><span class="jt">JOKER</span></div>`;
   const red=(suitOf(c)==='H'||suitOf(c)==='D')?' red':'';
   return `<div class="card${red} ${cls}" ${a} ${extra}><span class="r">${rankOf(c)}</span><span class="s1">${SYM[suitOf(c)]}</span><span class="s">${SYM[suitOf(c)]}</span></div>`;
@@ -731,6 +884,7 @@ function lobbyHTML(r){
   let opts='';
   if(r.game==='standard') opts=`<div class="row">Cards each: ${chips('hand',[['auto','Auto (10 for 2 players, else 7)'],['7','7'],['10','10']])}</div><div class="row" style="margin-top:8px">Jokers (wild): ${chips('jokers',[['off','Off'],['on','On']])}</div>`;
   if(r.game==='r500') opts=`<div class="row">Cards each: ${chips('hand',[['auto','Auto (13 for 2 players, else 7)'],['7','7'],['10','10'],['13','13']])}</div><div class="row" style="margin-top:8px">Jokers (wild): ${chips('jokers',[['off','Off'],['on','On']])}</div>`;
+  if(r.game==='clash') opts=`<div class="row">Play to: ${chips('target',[['250','250'],['500','500'],['0','No limit']])}</div><div class="row" style="margin-top:8px">"Clash!" penalty on last card: ${chips('call',[['on','On'],['off','Off']])}</div>`;
   if(r.game==='kalooki') opts=`<div class="row">Opening needs: ${chips('open',[['40','40 points'],['51','51 points']])}</div>`;
   const n=r.order.length, okCount=n>=g.min&&n<=g.max;
   return `<div class="panel">
@@ -778,7 +932,7 @@ function renderTable(){
   const r=room, g=G(r);
   const askable=g.fish&&r.status==='playing'&&r.phase==='ask'&&(r.sel[r.order[r.turn]]||[]).length===1;
   const chips=r.order.map((p,i)=>`<div class="pchip ${r.status==='playing'&&r.turn===i?'turn':''} ${askable&&r.turn!==i?'ask':''}" ${g.fish&&r.status==='playing'&&r.turn!==i?`data-act="ask" data-p="${p}"`:''}>
-      <div class="n">${esc(nameOf(r,p))}${r.opened[p]?' ✓':''}</div>
+      <div class="n">${esc(nameOf(r,p))}${r.opened[p]?' ✓':''}${g.clash&&r.status==='playing'&&r.hands[p].length===1?' <span style="color:var(--gold)">📣 1 card!</span>':''}</div>
       ${g.fish&&r.status!=='lobby'?`<div class="books">📚 ${(r.books[p]||[]).length} ${(r.books[p]||[]).join(' ')}</div>`:''}
       <div class="muted">${r.status==='lobby'?'ready':(r.hands[p].length+' cards')} · ${r.players[p].score} ${scoreLabel(r)}</div>
       ${r.status==='lobby'?`<button class="ghost" style="padding:4px 8px;margin-top:4px;font-size:12px" data-act="kick" data-p="${p}">remove</button>`:''}
@@ -794,6 +948,7 @@ function renderTable(){
     if(playing){
       let sub;
       if(g.eights) sub=r.phase==='suit'?'Choose the new suit':(sel.length===1?'Tap the discard pile to play it – or tap the deck to draw':`Select a card on your phone – or tap the deck to draw${r.suit?' · Suit is '+SYM[r.suit]:''}`);
+      else if(g.clash) sub=r.phase==='colour'?'Choose the new colour':r.phase==='drawn'?(sel.length===1?'Tap the discard pile to play it – or tap Pass':'You can play the card you drew – or tap Pass'):(sel.length===1?'Tap the discard pile to play it – or tap the deck to draw':`Select a card on your phone – or tap the deck to draw · Colour is ${CC_NAME[r.ccCol]}`);
       else if(g.fish) sub=r.phase==='fish'?`🐟 Go fish! Tap the pond`:(sel.length===1?`Tap a player to ask for ${rankOf(sel[0])}s`:'Select a card on your phone, then tap a player to ask');
       else if(drawPh) sub=`Tap the deck or the discard pile to draw${g.deep?' (any card in the pile)':''}`;
       else if(g.gin) sub=sel.length===1?'Tap the discard pile to throw it away – or tap Knock':'Select 1 card on your phone to discard';
@@ -812,6 +967,14 @@ function renderTable(){
     let center;
     if(g.fish){
       center=`<div class="center"><button class="tap ${playing&&r.phase==='fish'?'glow':''}" data-act="tapStock" ${playing?'':'disabled'}>${r.stock.length?backHTML():emptyHTML()}<span>🐟 Pond · ${r.stock.length}</span></button></div>`;
+    } else if(g.clash){
+      const pick=playing&&r.phase!=='colour';
+      center=`<div class="center" style="align-items:center">
+        <button class="tap ${pick&&!sel.length?'glow':''}" data-act="tapStock" ${playing?'':'disabled'}>${r.stock.length?backHTML():emptyHTML()}<span>${playing&&r.phase==='drawn'?'<b>Pass</b>':'Deck · '+r.stock.length}</span></button>
+        <button class="tap ${pick&&sel.length===1?'glow':''}" data-act="tapDiscard" ${playing?'':'disabled'}>${top?cardHTML(top):emptyHTML()}<span>Discard</span>${r.ccCol?`<span class="ccbadge" style="background:${CC_HEX[r.ccCol]}">${CC_SHAPE[r.ccCol]} ${CC_NAME[r.ccCol]}</span>`:''}</button>
+        ${r.order.length>2?`<div class="dirbadge"><b>${r.dir>0?'↻':'↺'}</b>${r.dir>0?'Clockwise':'Anticlockwise'}</div>`:''}
+        ${playing&&r.phase==='colour'?`<div><div style="text-align:center;font-weight:800;margin-bottom:8px">Choose a colour</div><div class="colours">${CC_COLS.map(x=>`<button data-act="colour" data-col="${x}" style="background:${CC_HEX[x]}">${CC_SHAPE[x]}</button>`).join('')}</div></div>`:''}
+      </div>`;
     } else if(g.eights){
       center=`<div class="center">
         <button class="tap ${playing&&r.phase==='play'&&!sel.length?'glow':''}" data-act="tapStock" ${playing?'':'disabled'}>${r.stock.length?backHTML():emptyHTML()}<span>Deck · ${r.stock.length}</span></button>
@@ -826,7 +989,7 @@ function renderTable(){
         ${playing&&!g.gin?`<button class="lay ${layGlow?'glow':''}" data-act="tapLay">⬇ Lay down${needOpen?(g.contract?'<br><small>contract</small>':'<br><small>open (40+)</small>'):''}</button>`:''}
         ${playing&&g.gin?`<button class="lay ${playPh&&sel.length===1?'glow':''}" data-act="knock">✊ Knock</button>`:''}
       </div>`}
-      ${g.gin||g.eights||g.fish?'':`<div class="meldsbig">${r.melds.length?r.melds.map((m,i)=>`<div class="meld ${playPh&&sel.length&&!needOpen?'glow':''}" data-act="tapMeld" data-i="${i}">${m.cards.map(c=>cardHTML(c)).join('')}<span class="who">${esc(nameOf(r,m.by))}</span></div>`).join(''):'<div class="muted">No melds on the table yet</div>'}</div>`}
+      ${g.gin||g.eights||g.fish||g.clash?'':`<div class="meldsbig">${r.melds.length?r.melds.map((m,i)=>`<div class="meld ${playPh&&sel.length&&!needOpen?'glow':''}" data-act="tapMeld" data-i="${i}">${m.cards.map(c=>cardHTML(c)).join('')}<span class="who">${esc(nameOf(r,m.by))}</span></div>`).join(''):'<div class="muted">No melds on the table yet</div>'}</div>`}
       <div class="log">${r.log.map(l=>`<div>${esc(l)}</div>`).join('')}</div>`;
   }
   $app.innerHTML=`<div class="table">
@@ -853,7 +1016,7 @@ function renderPlayer(){
     return;
   }
   const hand=r.hands[pid]||[], sel=new Set(r.sel[pid]||[]), staged=r.stage[pid]||[], stagedFlat=staged.flat();
-  const shown=sortHand(hand.filter(c=>!stagedFlat.includes(c)),sortMode);
+  const shown=g.clash?ccSort(hand,sortMode):sortHand(hand.filter(c=>!stagedFlat.includes(c)),sortMode);
   const playing=r.status==='playing', myTurn=playing&&r.order[r.turn]===pid;
   const needOpen=(g.open||g.contract)&&!r.opened[pid];
   let status, small='';
@@ -862,6 +1025,7 @@ function renderPlayer(){
     status=r.status==='gameover'?`🏆 ${esc(nameOf(r,r.champion))} wins the game!`:(lr.draw?'Hand is a draw':lr.winner===pid?'🎉 You won the round!':`${esc(nameOf(r,lr.winner))} won the round`);
     small='Look at the table for the scores';
   } else if(myTurn && g.eights){ status='YOUR TURN'; small=r.phase==='suit'?'Choose the new suit on the table':`Pick a card that matches${r.suit?' (suit is '+SYM[r.suit]+')':''}, then tap the discard pile. Or tap the deck to draw.`; }
+  else if(myTurn && g.clash){ status='YOUR TURN'; small=r.phase==='colour'?'Choose the new colour on the table':r.phase==='drawn'?'You can play the card you drew (tap the discard pile) – or tap Pass':`Pick a card that matches ${CC_NAME[r.ccCol]} or the number, then tap the discard pile. Or tap the deck to draw.`; }
   else if(myTurn && g.fish){ status='YOUR TURN'; small=r.phase==='fish'?'🐟 Go fish! Tap the pond on the table':'Pick a card here, then tap the player you want to ask'; }
   else if(myTurn && r.phase==='draw'){ status='YOUR TURN'; small='Tap the deck or the discard pile on the table'; }
   else if(myTurn){
@@ -873,6 +1037,7 @@ function renderPlayer(){
 
   let info='';
   if(g.contract) info=`Contract: <b>${contractOf(r).label}</b>`;
+  if(g.clash) info=`Colour: <b style="color:${CC_HEX[r.ccCol]||'#fff'};background:#fff;border-radius:6px;padding:0 6px">${CC_SHAPE[r.ccCol]||''} ${CC_NAME[r.ccCol]||'–'}</b>`;
   if(g.fish) info=`📚 Books: <b>${(r.books[pid]||[]).length}</b> ${(r.books[pid]||[]).join(' ')}`;
   else if(g.open) info=r.opened[pid]?'Opened ✓':`Open with ${r.opts.open}+ points`;
   if(g.gin && playing){
@@ -894,7 +1059,8 @@ function renderPlayer(){
     <div class="hint">${sel.size?`${sel.size} selected – shown on the table`:'Tap cards to select them'}</div>
     <div class="bar">
       ${needOpen&&playing?`<button data-act="stage" ${sel.size>=3?'':'disabled'}>Group</button>${staged.length?'<button class="alt" data-act="unstage">Ungroup</button>':''}`:''}
-      <button class="ghost" data-act="sort">Sort: ${sortMode==='suit'?'suit':'number'}</button>
+      ${g.clash&&playing&&hand.length<=2&&r.opts.call==='on'?(r.called[pid]?'<button class="alt" disabled>📣 Shouted!</button>':'<button data-act="clashcall">📣 Clash!</button>'):''}
+      <button class="ghost" data-act="sort">Sort: ${sortMode==='suit'?(g.clash?'colour':'suit'):'number'}</button>
       <button class="ghost" data-act="clear" ${sel.size?'':'disabled'}>Clear</button>
       <button class="ghost" data-act="rules">Rules</button>
       <button class="ghost" data-act="exit">Exit</button>
@@ -944,7 +1110,9 @@ document.addEventListener('click',async e=>{
     // --- tablet taps (act for the player whose turn it is) ---
     case 'ask': act({type:'ask',target:el.dataset.p},true); return;
     case 'suit': act({type:'suit',suit:el.dataset.s},true); return;
-    case 'tapStock': if(room.status==='playing'){ if(G(room).eights||G(room).fish){ act({type:'drawStock'},true); return; } if(room.phase!=='draw') return toast('Already drew – select a card on your phone and tap the discard pile'); act({type:'drawStock'},true); } return;
+    case 'colour': act({type:'colour',col:el.dataset.col},true); return;
+    case 'clashcall': act({type:'call'}); return;
+    case 'tapStock': if(room.status==='playing'){ if(G(room).eights||G(room).fish||G(room).clash){ act({type:'drawStock'},true); return; } if(room.phase!=='draw') return toast('Already drew – select a card on your phone and tap the discard pile'); act({type:'drawStock'},true); } return;
     case 'tapDiscard':{
       if(room.status!=='playing'||busy) return;
       e.stopPropagation();
