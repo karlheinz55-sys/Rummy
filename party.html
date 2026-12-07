@@ -153,6 +153,24 @@
   .night{background:radial-gradient(ellipse at top,#1d2350,#05060f)!important}
   .vote{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .vote button.on{outline:4px solid #fff;background:#e0443a;color:#fff}
+
+  /* categories */
+  .catletter{width:150px;height:150px;border-radius:28px;background:#fff;color:#4a1440;font-size:110px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 0 var(--gold),0 10px 24px rgba(0,0,0,.4);flex:0 0 auto}
+  .catletter.sm{width:84px;height:84px;font-size:60px;border-radius:18px}
+  .catlist{background:var(--panel);border-radius:18px;padding:14px 18px 14px 52px;margin:0;font-size:clamp(20px,2.3vw,30px);font-weight:700;columns:2;column-gap:40px;max-width:1000px}
+  .catlist li{margin:6px 0;break-inside:avoid}
+  .catform label{display:block;background:var(--panel);border-radius:14px;padding:8px 10px 4px}
+  .catform label span{font-weight:700;font-size:15px}
+  .catform input{margin:4px 0 6px;font-size:20px}
+  .catmine{margin:0;padding-left:22px} .catmine li{margin:6px 0} .catmine b{display:block;font-size:18px}
+  .catgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;width:min(100%,1200px);margin:0 auto}
+  .catans{background:rgba(255,255,255,.1);color:#fff;border:4px solid;border-radius:16px;display:flex;flex-direction:column;gap:6px;align-items:flex-start;text-align:left;padding:12px}
+  .catans b{font-size:clamp(20px,2.2vw,28px);word-break:break-word}
+  .catans small{border-radius:10px;padding:2px 10px;font-weight:800;color:#fff}
+  .catans.out b,.catans.bad b{text-decoration:line-through;opacity:.7}
+  .catans:disabled{opacity:.45}
+  .catvote{display:flex;gap:10px;align-items:center;background:var(--panel);border-radius:14px;padding:10px}
+  .catvote>div{flex:1;display:flex;flex-direction:column} .catvote b{font-size:20px;word-break:break-word} .catvote small{font-weight:700}
 </style>
 <link rel="stylesheet" href="theme.css">
 <script src="art.js"></script>
@@ -1352,6 +1370,147 @@ GAMES.dots={name:'Dots & Boxes',icon:'🔲',group:'quick',min:2,max:4,
   phone(r){ const s=r.s, cur=r.order[s.turn], mine=cur===pid&&r.status==='playing';
     return statusHTML(mine,mine?'YOUR TURN':`${esc(nameOf(r,cur))}'s turn`,mine?'Tap a line on the tablet':'')+leaderboard(r); }
 };
+/* ======================= Categories (letter + list word game) ======================= */
+const CAT_LETTERS='ABCDEFGHIJKLMNOPRSTW';
+const CAT_GEN=`Boy's name|Girl's name|Animal|Fruit or vegetable|Something in the kitchen|Country|City anywhere in the world|Something you wear|Sport or game|Job or profession|Famous person|Movie title|TV show|Song or band|Something at school|Car make or model|Something cold|Something hot|Something at the beach|Something in a garden|Bird|Fish or sea creature|Insect or creepy-crawly|Colour|Musical instrument|Something in the bathroom|Something you can break|Something round|Something yellow|Something with wheels|Breakfast food|Dessert or sweet treat|Drink|Pizza topping|Part of the body|Something you shout|Excuse for being late|Reason to see the doctor|Hobby|Toy|Board or card game|Word that ends in -ing|Word to describe a person|Something scary|Something you save up for|Thing you do on holiday|Thing in a suitcase|Thing in a handbag|Tool|Piece of furniture|Something that flies|Something in the sky|Weather word|River, lake or sea|Mountain or famous landmark|Superhero or villain|Cartoon character|Book or author|Fairy-tale character|Something that smells nice|Something that smells bad|Something sticky|Something soft|Something loud|Something you plug in|App or website|Brand name|Shop or store|Thing in a supermarket|Spice or herb|Flower or plant|Tree|Dog breed|Name for a pet|Nickname|Famous athlete|Olympic sport|Thing you do at a party|Gift idea|Something with a tail|Something with buttons|Thing in an office|Thing in a hospital|Language|Way to travel|Something you can't live without|Thing in the fridge|Snack|Something you recycle|Thing in a toolbox|Jewellery|Kind of shoe|Hairstyle|Dance|Something green|Something red|Something tall|Something tiny|Reason to celebrate|Thing at a wedding|Thing at the zoo|Something you see at night|Fancy-dress costume|Christmas thing|Thing in space|Word with double letters|Something you put on toast|Something you peel|Kitchen gadget|School subject|Thing in a park|Famous building|Animated film|Something that bounces|Something with a lid|Something you hang on a wall|Card or board game word|Thing you do every morning|Something you lose all the time`;
+const CAT_SA=`South African town or city|Something at a braai|South African food or dish|Afrikaans word|Zulu, Xhosa or Sotho word|South African celebrity|Springbok or Proteas player|Animal in the Kruger Park|South African brand or shop|South African slang word|Thing you take on a road trip|South African holiday spot|Province, river or mountain in SA|Something on the Garden Route|Thing to do during load shedding|Something at the holiday house|Thing you buy at the café or spaza|Thing at a rugby match|South African musician or band|South African TV show or film|Famous South African from history|Something in Cape Town|Something in Durban|Something in Joburg or Pretoria|South African bird|South African plant or flower|Thing on a steakhouse menu|Excuse for being late (SA edition)|Thing in a school lunchbox|School sport in SA|Thing at a church bazaar|Thing you hear on SA radio|Car you see on SA roads|Thing on a Karoo farm|Thing in a minibus taxi|Thing you'd take to the Drakensberg|South African beach|National park or game reserve|South African sweet or chocolate|Something you dunk in tea or coffee|Thing at school sports day|Famous SA landmark|Something you pack for the bush`;
+const CAT_ALL=[...CAT_GEN.split('|').map(t=>({t,sa:false})),...CAT_SA.split('|').map(t=>({t,sa:true}))];
+function catNorm(x){ return String(x??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim().replace(/^(the|a|an|die|'n)\s+/,''); }
+function catKey(x){ let t=catNorm(x).replace(/[^a-z0-9]/g,''); if(t.length>3) t=t.replace(/([^s])s$/,'$1'); return t; }
+const catAns=(s,p,i)=>String(((s.ans[p]||[])[i])??'').trim();
+function catPick(s){
+  const n=s.n, free=i=>!s.usedCats.includes(i);
+  let gen=shuffle(CAT_ALL.map((c,i)=>i).filter(i=>!CAT_ALL[i].sa&&free(i))), sa=shuffle(CAT_ALL.map((c,i)=>i).filter(i=>CAT_ALL[i].sa&&free(i)));
+  const want=s.mode==='saonly'?n:s.mode==='sa'?Math.ceil(n/2):Math.round(n/4);
+  if(sa.length<want||gen.length<n){ s.usedCats=[]; gen=shuffle(CAT_ALL.map((c,i)=>i).filter(i=>!CAT_ALL[i].sa)); sa=shuffle(CAT_ALL.map((c,i)=>i).filter(i=>CAT_ALL[i].sa)); }
+  const pick=s.mode==='saonly'?sa.slice(0,n):shuffle([...sa.slice(0,want),...gen.slice(0,n-want)]);
+  s.usedCats=[...s.usedCats,...pick]; return pick.map(i=>CAT_ALL[i].t);
+}
+function catRound(r){ const s=r.s; s.round++; s.phase='ready'; s.ans={}; s.done={}; s.vote={}; s.ov={}; s.gain={}; s.ci=0; s.endsAt=0; s.letter=''; s.cats=catPick(s);
+  say(r,`Round ${s.round} of ${s.rounds}. Phones ready? Tap Go to get the letter!`); }
+// status of each player's answer for category i: none | bad (wrong letter) | out (voted out) | dup (same as someone) | ok
+function catStatus(r,i){
+  const s=r.s, L=(s.letter||'').toLowerCase(), others=r.order.length-1, out={}, cnt={};
+  r.order.forEach(p=>{ const a=catAns(s,p,i), k=`${i}_${p}`; if(!a){ out[p]='none'; return; }
+    const v=Object.keys(s.vote[k]||{}).filter(x=>x!==p).length, ov=s.ov[k];
+    let st=catNorm(a).replace(/[^a-z0-9]/g,'')[0]===L?'ok':'bad';
+    if(st==='ok'&&others>0&&v*2>others) st='out';
+    if(ov==='out') st='out'; else if(ov==='in') st='ok';
+    out[p]=st; if(st==='ok'){ const kk=catKey(a); cnt[kk]=(cnt[kk]||0)+1; } });
+  r.order.forEach(p=>{ if(out[p]==='ok'&&cnt[catKey(catAns(s,p,i))]>1) out[p]='dup'; });
+  return out;
+}
+function catReview(r){ const s=r.s; s.phase='review'; s.ci=0; s.endsAt=0; catSayCat(r); }
+function catSayCat(r){ const s=r.s, i=s.ci, list=r.order.map(p=>catAns(s,p,i)).filter(Boolean);
+  say(r,`${s.cats[i]}. ${list.length?list.join(', '):'Nobody wrote anything!'}`); }
+function catScore(r){ const s=r.s; s.gain={}; r.order.forEach(p=>s.gain[p]=0);
+  s.cats.forEach((c,i)=>{ const st=catStatus(r,i); r.order.forEach(p=>{ if(st[p]==='ok') s.gain[p]++; }); });
+  r.order.forEach(p=>award(r,p,s.gain[p])); s.phase='scores';
+  const best=Math.max(0,...Object.values(s.gain)), tops=r.order.filter(p=>s.gain[p]===best&&best>0);
+  addLog(r,`Round ${s.round} (${s.letter}): ${r.order.map(p=>`${nameOf(r,p)} +${s.gain[p]}`).join(', ')}`);
+  say(r,tops.length?`Round ${s.round} goes to ${tops.map(p=>nameOf(r,p)).join(' and ')} with ${best} point${best===1?'':'s'}!`:'No points this round!'); }
+const CAT_ST={ok:['✔ 1 pt','#2fae4e'],dup:['Same answer – 0','#ff8c1a'],bad:[null,'#e0443a'],out:['👎 Voted out','#e0443a'],none:['— blank','rgba(255,255,255,.15)']};
+GAMES.cats={name:'Categories',blank:{ans:{},done:{},vote:{},ov:{},gain:{},cats:[],usedCats:[]},icon:'📝',group:'party',min:2,max:20,
+  blurb:'One letter, a list of categories, beat the clock. Only answers nobody else thought of score!',
+  opts:[{k:'mode',label:'Categories',vals:['mix','sa','saonly'],labels:['Mixed','Mixed + extra SA','South Africa only'],def:'sa'},{k:'n',label:'Per round',vals:[6,8,10,12],def:8},{k:'secs',label:'Seconds',vals:[60,90,120,180],def:120},{k:'rounds',label:'Rounds',vals:[3,5,8],def:3}],
+  rules:['Each round the tablet rolls a <b>letter</b> and shows a list of <b>categories</b> (like "Animal" or "Something at a braai").',
+    'Before the time runs out, type an answer for each category on your phone. Every answer must <b>start with the letter</b>. ("The", "A" and "An" at the start don\'t count.)',
+    'Tap <b>I\'m done</b> when you\'re finished. If everyone is done, the round ends early. Your answers are saved as you type, so nothing is lost when time runs out.',
+    'Then the tablet goes through the categories one by one and reads out everyone\'s answers.',
+    'Think an answer is cheating or doesn\'t fit? Tap 👎 next to it on your phone. If more than half of the other players vote it down, it scores nothing. The tablet can also tap an answer to rule it in or out.',
+    'A good answer scores <b>1 point</b>, but only if nobody else wrote the same thing. Same answers score 0, so be original!',
+    'Pick <b>Mixed + extra SA</b> or <b>South Africa only</b> in the lobby for local categories. Highest total after the last round wins.'],
+  init(r){ const s=r.s; s.rounds=opt(r,'rounds'); s.secs=opt(r,'secs'); s.n=opt(r,'n'); s.mode=opt(r,'mode'); s.round=0; s.used=''; s.usedCats=[]; s.gid=Math.random().toString(36).slice(2,8); catRound(r); },
+  act(r,pid,a,now){
+    const s=r.s;
+    switch(a.type){
+      case 'go':{ if(s.phase!=='ready') fail('Already going');
+        s.used=s.used||''; const left=[...CAT_LETTERS].filter(l=>!s.used.includes(l)), pool=left.length?left:[...CAT_LETTERS];
+        s.letter=pool[rint(pool.length)]; s.used+=s.letter; s.phase='write'; s.endsAt=now+s.secs*1000; buzz(r);
+        say(r,`The letter is ${s.letter}. ${s.letter}! Go!`); addLog(r,`Round ${s.round}: letter ${s.letter}`); return; }
+      case 'save': case 'done':{
+        if(pid===TABLE) fail('Type your answers on your phone');
+        if(s.phase!=='write'&&!(s.phase==='stop'&&a.type==='save')) fail("Time's up!");
+        const arr=Array.isArray(a.a)?a.a:Object.values(a.a||{});
+        s.ans[pid]=s.cats.map((c,i)=>String(arr[i]??'').replace(/\s+/g,' ').trim().slice(0,40));
+        if(a.type==='done'){ s.done[pid]=true; if(r.order.every(p=>s.done[p])){ say(r,'Everyone is done!'); catReview(r); } }
+        return; }
+      case 'undone': if(s.phase!=='write') fail("Time's up!"); delete s.done[pid]; return;
+      case 'stopNow': if(s.phase!=='write') fail('Not now'); if(pid!==TABLE) fail('Stop it from the tablet');
+        s.phase='stop'; s.endsAt=now+3500; buzz(r); say(r,'Pens down!'); return;
+      case 'tick':
+        if(s.phase==='write'&&now>=s.endsAt-150){ s.phase='stop'; s.endsAt=now+3500; buzz(r); say(r,"Time's up! Pens down!"); return; }
+        if(s.phase==='stop'&&now>=s.endsAt-150){ catReview(r); } return;
+      case 'vote':{ if(s.phase!=='review') fail('Not now'); if(pid===TABLE) fail('Vote on your phone, or tap the answer to rule on it');
+        if(a.p===pid) fail("You can't vote on your own answer"); if(!r.players[a.p]) fail('Who?');
+        const k=`${+a.i}_${a.p}`; const v={...(s.vote[k]||{})}; if(v[pid]) delete v[pid]; else v[pid]=true; s.vote[k]=v; return; }
+      case 'ov':{ if(s.phase!=='review') fail('Not now'); if(pid!==TABLE) fail('Only the tablet can rule – use 👎 to vote');
+        const i=+a.i, st=catStatus(r,i)[a.p]; if(!st||st==='none') fail('Nothing to judge');
+        s.ov[`${i}_${a.p}`]=(st==='ok'||st==='dup')?'out':'in'; return; }
+      case 'prev': if(s.phase!=='review'||s.ci<=0) fail('Not now'); s.ci--; catSayCat(r); return;
+      case 'next': if(s.phase!=='review') fail('Not now'); if(s.ci<s.cats.length-1){ s.ci++; catSayCat(r); } else catScore(r); return;
+      case 'nextRound': if(s.phase!=='scores') fail('Not now');
+        if(s.round>=s.rounds){ finish(r,topScorers(r)); say(r,r.s.winMsg.replace('🏆','')); } else catRound(r); return;
+    }
+    fail('Unknown move');
+  },
+  due(r,now){ const ph=r.s.phase; return (ph==='write'||ph==='stop')&&now>=r.s.endsAt; },
+  turn(r){ return r.s.phase==='write'?r.order.filter(p=>!r.s.done[p]):[]; },
+  chip(r,p){ const s=r.s; return `${scoreOf(r,p)} pts${s.phase==='write'?(s.done[p]?' · ✅ done':' · ✍️'):''}${s.phase==='scores'&&s.gain[p]!=null?` · +${s.gain[p]}`:''}`; },
+  table(r){
+    const s=r.s;
+    if(r.status==='over') return `<div class="row">${leaderboard(r)}</div>`;
+    if(s.phase==='ready') return `<div class="turnbar">📝 Round ${s.round} of ${s.rounds}<small>${s.cats.length} categories · ${s.secs} seconds · unique answers score</small></div>
+      <div class="row"><button class="huge" style="max-width:420px" data-act="g" data-a="go">🎲 Roll the letter – Go!</button></div>`;
+    const letter=`<div class="catletter">${esc(s.letter)}</div>`;
+    if(s.phase==='write'||s.phase==='stop'){
+      const nd=r.order.filter(p=>s.done[p]).length;
+      return `<div class="turnbar">${s.phase==='stop'?'✋ Pens down! Collecting answers…':`Round ${s.round} of ${s.rounds} · write on your phones!`}<small>${nd} of ${r.order.length} done</small></div>
+        <div class="stage"><div class="col" style="align-items:center">${letter}${s.phase==='write'?timerHTML(s.endsAt,s.secs):''}${s.phase==='write'?'<button class="ghost" data-act="g" data-a="stopNow">Stop the clock</button>':''}</div>
+        <ol class="catlist">${s.cats.map(c=>`<li>${esc(c)}</li>`).join('')}</ol></div>`;
+    }
+    if(s.phase==='review'){
+      const i=s.ci, st=catStatus(r,i);
+      const cards=r.order.map(p=>{ const a=catAns(s,p,i), x=st[p], [lab,col]=CAT_ST[x], v=Object.keys(s.vote[`${i}_${p}`]||{}).filter(q=>q!==p).length;
+        return `<button class="catans ${x}" style="border-color:${col}" data-act="g" data-a="ov" data-i="${i}" data-p="${p}" ${x==='none'?'disabled':''}>
+          <span class="muted"><span class="dot" style="background:${colOf(r,p)}"></span> ${esc(nameOf(r,p))}</span><b>${a?esc(a):'—'}</b>
+          <small style="background:${col}">${x==='bad'?`✖ Not ${esc(s.letter)}`:lab}${v&&x!=='out'?` · 👎${v}`:''}${x==='out'&&v?` (${v})`:''}</small></button>`; }).join('');
+      return `<div class="turnbar">Category ${i+1} of ${s.cats.length} · letter ${esc(s.letter)}<small>Tap an answer to rule it in or out · players can 👎 on their phones</small></div>
+        <div class="stage" style="align-items:center">${letter}<div class="bigword" style="max-width:900px">${esc(s.cats[i])}</div></div>
+        <div class="catgrid">${cards}</div>
+        <div class="row"><button class="ghost" data-act="g" data-a="prev" ${i?'':'disabled'}>◀ Back</button><button data-act="g" data-a="next">${i<s.cats.length-1?'Next category ▶':'Score the round ▶'}</button></div>`;
+    }
+    const rows=[...r.order].sort((a,b)=>(s.gain[b]||0)-(s.gain[a]||0)).map(p=>`<div><span><span class="dot" style="background:${colOf(r,p)}"></span> ${esc(nameOf(r,p))}</span><b>+${s.gain[p]||0}</b></div>`).join('');
+    return `<div class="turnbar">Round ${s.round} of ${s.rounds} scored · letter ${esc(s.letter)}</div>
+      <div class="row" style="align-items:flex-start"><div class="lb"><h3>This round</h3>${rows}</div><div class="lb"><h3>Total</h3>${leaderboard(r)}</div></div>
+      <div class="row"><button class="huge" style="max-width:420px" data-act="g" data-a="nextRound">${s.round>=s.rounds?'🏆 Final scores':'Next round ▶'}</button></div>`;
+  },
+  phoneKey(r){ const s=r.s; return s.phase==='write'?`w${s.gid}_${s.round}_${s.done[pid]?1:0}`:null; },
+  live(r){ if(role!=='player') return; const s=r.s; if(s.phase==='stop'||(s.phase==='write'&&now()>=s.endsAt-800)) catFlush(); },
+  phone(r){
+    const s=r.s;
+    if(r.status==='over') return leaderboard(r);
+    if(s.phase==='ready') return statusHTML(false,`Round ${s.round} of ${s.rounds}`,'Get ready – the letter is rolled on the tablet')+`<button class="big ghost" data-act="g" data-a="go">🎲 Roll the letter now</button>`+leaderboard(r);
+    if(s.phase==='write'){
+      const d=catDraftFor(r);
+      if(s.done[pid]) return statusHTML(false,'✅ Done!','Waiting for the others…')+timerHTML(s.endsAt,s.secs)+`<div class="panel"><ol class="catmine">${s.cats.map((c,i)=>`<li><span class="muted">${esc(c)}</span><b>${esc(d.a[i]||'—')}</b></li>`).join('')}</ol></div><button class="big ghost" data-act="g" data-a="undone">✏️ Change my answers</button>`;
+      return `<div class="row" style="flex-wrap:nowrap"><div class="catletter sm">${esc(s.letter)}</div><div style="flex:1">${timerHTML(s.endsAt,s.secs)}</div></div>
+        <div class="col catform">${s.cats.map((c,i)=>`<label><span>${i+1}. ${esc(c)}</span><input data-cat="${i}" maxlength="40" autocomplete="off" autocorrect="off" autocapitalize="words" enterkeyhint="next" placeholder="${esc(s.letter)}…" value="${esc(d.a[i]||'')}"></label>`).join('')}</div>
+        <button class="big green" data-act="catDone">✅ I'm done</button>`;
+    }
+    if(s.phase==='stop') return statusHTML(true,"✋ Time's up!",'Saving your answers…');
+    if(s.phase==='review'){
+      const i=s.ci, st=catStatus(r,i), mine=catAns(s,pid,i), [ml,mc]=CAT_ST[st[pid]];
+      const others=r.order.filter(p=>p!==pid&&catAns(s,p,i)).map(p=>{ const on=!!(s.vote[`${i}_${p}`]||{})[pid], [lab,col]=CAT_ST[st[p]];
+        return `<div class="catvote"><div><span class="muted">${esc(nameOf(r,p))}</span><b>${esc(catAns(s,p,i))}</b><small style="color:${col}">${st[p]==='bad'?`✖ Not ${esc(s.letter)}`:lab}</small></div><button class="${on?'red':'ghost'}" data-act="g" data-a="vote" data-i="${i}" data-p="${p}">👎${on?' Voted':''}</button></div>`; }).join('');
+      return statusHTML(false,`${i+1}/${s.cats.length} · ${esc(s.cats[i])}`,`Letter ${esc(s.letter)}`)+
+        `<div class="panel center" style="border:3px solid ${mc}"><div class="muted">Your answer</div><div style="font-size:24px;font-weight:800">${mine?esc(mine):'—'}</div><div>${st[pid]==='bad'?`✖ Doesn't start with ${esc(s.letter)}`:ml}</div></div>
+        ${others?`<div class="col">${others}</div><p class="muted center">Tap 👎 if an answer doesn't fit the category.</p>`:'<p class="center muted">Nobody else wrote anything.</p>'}
+        <div class="row"><button class="ghost" data-act="g" data-a="prev" ${i?'':'disabled'}>◀</button><button data-act="g" data-a="next">${i<s.cats.length-1?'Next ▶':'Score ▶'}</button></div>`;
+    }
+    return statusHTML(true,`You scored +${s.gain[pid]||0} this round`,`Total ${scoreOf(r,pid)}`)+leaderboard(r)+`<button class="big" data-act="g" data-a="nextRound">${s.round>=s.rounds?'Final scores':'Next round ▶'}</button>`;
+  }
+};
 // LOGIC-END
 
 /* ======================= app / UI ======================= */
@@ -1454,6 +1613,23 @@ function mountPad(){
 function flushInk(){ clearTimeout(flushT); flushT=null; if(curKey&&curStroke) FB.set(FB.ref(db,`rooms/p_${code}/ink/${curKey}`),{c:curStroke.c,w:curStroke.w,p:[...curStroke.p]}); }
 
 /* ---- poker phone state ---- */
+/* ---- Categories: phone drafts (kept locally, saved to the room as you type) ---- */
+let catDraft={key:'',a:[],sent:''}, catT=null;
+function catDraftFor(r){
+  const k=`catd_${code}_${r.s.gid}_${r.s.round}`;
+  if(catDraft.key!==k){ if(catDraft.key) LS.del(catDraft.key); const srv=(r.s.ans&&r.s.ans[pid])||[]; catDraft={key:k,a:LS.get(k,null)||[...srv],sent:JSON.stringify(srv)}; }
+  return catDraft;
+}
+function catFlush(){
+  clearTimeout(catT); catT=null; if(!room||room.game!=='cats'||!catDraft.key) return;
+  const d=catDraft, j=JSON.stringify(d.a); if(j===d.sent) return; d.sent=j;
+  act({type:'save',a:d.a}).then(ok=>{ if(!ok&&d.sent===j) d.sent=''; });
+}
+document.addEventListener('input',e=>{ const el=e.target; if(!el.dataset||el.dataset.cat==null||!room||room.game!=='cats') return;
+  const d=catDraftFor(room); d.a[+el.dataset.cat]=el.value; LS.set(d.key,d.a); clearTimeout(catT); catT=setTimeout(catFlush,1500); });
+document.addEventListener('keydown',e=>{ const el=e.target; if(e.key!=='Enter'||!el.dataset||el.dataset.cat==null) return; e.preventDefault();
+  const nx=document.querySelector(`[data-cat="${+el.dataset.cat+1}"]`); if(nx) nx.focus(); else el.blur(); });
+LOCAL.catDone=()=>{ const d=catDraftFor(room); clearTimeout(catT); d.sent=JSON.stringify(d.a); act({type:'done',a:d.a}); };
 let pkHide=LS.get('pkHide',false), pkRaise=0, pkRaiseFor='';
 
 /* ---- rendering ---- */
@@ -1514,6 +1690,7 @@ function renderTable(){
   if(r.status!=='lobby'&&g.after) g.after(r);
   updateTimers();
 }
+let lastPhoneKey=null;
 function renderPlayer(){
   const r=room, g=GAMES[r.game];
   if(!r.players[pid]){ $app.innerHTML=`<div class="wrap"><div class="panel"><h2>You're not in this room</h2><button class="big" data-act="home">Back</button></div></div>`; return; }
@@ -1523,6 +1700,9 @@ function renderPlayer(){
     $app.innerHTML=`<div class="wrap"><div class="panel center"><h2>Hi ${esc(me)} 👋</h2><p>Room <b style="color:var(--gold)">${code}</b> · <b>${g.icon} ${esc(g.name)}</b></p>${teamLine}
       <p class="muted">Waiting for the table to start…</p><p>${r.order.map(p=>esc(nameOf(r,p))).join(' · ')}</p><button class="ghost" data-act="leave">Leave</button></div></div>${rulesTab()}`; return;
   }
+  const pk=r.status==='playing'&&g.phoneKey?g.phoneKey(r):null, pkFull=`${code}|${pk}|${showRules}`;
+  if(pk&&pkFull===lastPhoneKey&&$app.querySelector('.phone')){ updateTimers(); return; } // keep typing undisturbed
+  lastPhoneKey=pk?pkFull:null;
   const over=r.status==='over'?`<div class="banner"><h2>${esc(r.s.winMsg||'Game over')}</h2><div>Waiting for the table…</div></div>`:'';
   $app.innerHTML=`<div class="phone ${r.game==='wolves'&&r.s.phase==='night'&&r.status==='playing'?'night':''}"><div class="row" style="justify-content:space-between"><b><span class="dot" style="background:${colOf(r,pid)}"></span> ${esc(me)}</b><span class="muted">${g.icon} ${esc(g.name)}</span></div>
     ${over}${g.phone(r)}

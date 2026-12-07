@@ -173,12 +173,17 @@ const A={
   dots:()=>bg('#f6f1e4','#d8cfb6')+`<rect x="44" y="20" width="30" height="30" fill="#e2364b" opacity=".85"/><rect x="74" y="50" width="30" height="30" fill="#2f74e0" opacity=".85"/>`+
     `<path d="M44 20 h60 M44 50 h60 M44 20 v30 M74 20 v60 M104 50 v30 M74 80 h30 M104 20 v30" stroke="${O}" stroke-width="4" stroke-linecap="round"/>`+
     [0,1,2,3].map(r=>[0,1,2,3].map(c=>`<circle cx="${44+c*30}" cy="${20+r*30}" r="4.5" fill="${O}"/>`).join('')).join(''),
+  cats:()=>bg('#ff9a4d','#e0533a')+
+    `<g transform="translate(62 54) rotate(-6)"><rect x="-30" y="-38" width="60" height="78" rx="7" fill="#fff8e8" ${SW}/><rect x="-12" y="-44" width="24" height="12" rx="4" fill="#c3cad6" ${SW} stroke-width="2.5"/>`+
+    [0,1,2,3].map(i=>`<path d="M-21 ${-20+i*16} l4 4 l7 -8" fill="none" stroke="${i===2?'#e2364b':'#2fae4e'}" stroke-width="3" stroke-linecap="round"/><rect x="-6" y="${-20+i*16}" width="${[26,20,24,16][i]}" height="5" rx="2.5" fill="#c9c2b0"/>`).join('')+`</g>`+
+    `<g transform="translate(122 40) rotate(10)"><rect x="-20" y="-20" width="40" height="40" rx="8" fill="#ffd23f" ${SW}/>${txt(0,12,'S',32,O)}</g>`+
+    `<g transform="translate(126 78) rotate(40)"><rect x="-4" y="-18" width="8" height="30" fill="#2f74e0" ${SW} stroke-width="2.5"/><path d="M-4 12 L0 20 L4 12Z" fill="#f3d9b0" ${SW} stroke-width="2"/></g>`,
   _cards:()=>bg('#2fb36b','#137a46')+card(64,54,-10,'Q','H')+card(96,54,10,'K','S'),
   _board:()=>bg('#7a6cf0','#4636b8')+die(64,54,30,4,'#fff',-10)+pawn(104,56,'#ffd23f',1.3)
 };
 // a few likely alternative keys for games that other sessions add
 const ALIAS={islands:'island',settlers:'island',builders:'island',yahtzee:'yatzy',dice:'yatzy',colourclash:'clash',colorclash:'clash',uno:'clash',
-  words:'word',wordtiles:'word',scrabble:'word',property:'property',trading:'property',conquer:'conquest',world:'conquest',risk:'conquest',mastermind:'codebreaker',rummikub:'tiles'};
+  words:'word',wordtiles:'word',scrabble:'word',property:'property',trading:'property',conquer:'conquest',world:'conquest',risk:'conquest',mastermind:'codebreaker',rummikub:'tiles',categories:'cats'};
 let n=0;
 window.gameArt=function(key,fallback){
   const k=A[key]?key:ALIAS[key]&&A[ALIAS[key]]?ALIAS[key]:(fallback||'_cards');
