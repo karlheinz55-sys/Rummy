@@ -192,12 +192,31 @@ const A={
     `<g transform="translate(126 78) rotate(40)"><rect x="-4" y="-18" width="8" height="30" fill="#2f74e0" ${SW} stroke-width="2.5"/><path d="M-4 12 L0 20 L4 12Z" fill="#f3d9b0" ${SW} stroke-width="2"/></g>`,
   mahjong:()=>bg('#e2364b','#9e1d2e')+mjtile(36,60,-12,MJF.bam)+mjtile(62,54,-4,MJF.red)+mjtile(88,54,4,MJF.green)+mjtile(114,60,12,MJF.dots)+spark(132,20,6)+spark(24,24,5),
   mahjongsolo:()=>bg('#ffb547','#e0731f')+mjtile(56,66,0,MJF.dots,24)+mjtile(82,66,0,MJF.bam,24)+mjtile(108,66,0,MJF.dots,24)+mjtile(69,40,0,MJF.east,24)+mjtile(95,40,0,MJF.red,24)+`<path d="M30 30 l8 -8 M30 22 l8 8" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`,
+  blanks:()=>bg('#4a2a5e','#160f1e')+
+    `<g transform="translate(60 52) rotate(-9)"><rect x="-27" y="-36" width="54" height="72" rx="6" fill="#141414" stroke="#fff" stroke-width="3"/><rect x="-19" y="-24" width="34" height="4" rx="2" fill="#fff"/><rect x="-19" y="-14" width="24" height="4" rx="2" fill="#fff"/><rect x="-19" y="0" width="28" height="4" rx="2" fill="#ffd23f"/><rect x="-19" y="10" width="18" height="4" rx="2" fill="#fff"/></g>`+
+    `<g transform="translate(104 58) rotate(9)"><rect x="-25" y="-34" width="50" height="68" rx="6" fill="#fff" ${SW}/><rect x="-17" y="-22" width="32" height="4" rx="2" fill="${O}"/><rect x="-17" y="-12" width="22" height="4" rx="2" fill="${O}"/><rect x="-17" y="-2" width="28" height="4" rx="2" fill="${O}"/></g>`+
+    `<g transform="translate(136 24)"><path d="M-12 -8 L-14 -20 L-5 -12 M12 -8 L14 -20 L5 -12" fill="#e2364b" ${SW} stroke-width="2"/><circle r="13" fill="#e2364b" ${SW} stroke-width="2.5"/><path d="M-7 -3 l4 2 M7 -3 l-4 2" ${SW} stroke-width="2"/><path d="M-6 4 Q0 10 6 4" fill="none" ${SW} stroke-width="2"/></g>`+spark(22,22,5),
+  three:()=>bg('#ffb547','#e0731f')+
+    `<g transform="translate(56 52)"><path d="M-20 -36 h40 M-20 36 h40" ${SW} stroke-width="5"/><path d="M-16 -34 Q-16 -10 0 0 Q-16 10 -16 34 H16 Q16 10 0 0 Q16 -10 16 -34Z" fill="#e8f6ff" ${SW}/><path d="M-10 -20 Q0 -8 10 -20Z M-12 30 Q0 14 12 30Z" fill="#ffd23f"/><path d="M0 -4 V22" stroke="#ffd23f" stroke-width="2" stroke-dasharray="2 3"/></g>`+
+    `<g transform="translate(116 52) rotate(8)"><circle r="30" fill="#fff" ${SW}/>${txt(0,15,'3',44,'#e2364b')}</g>`+spark(140,16,6)+spark(22,84,4),
+  straight:()=>bg('#5fd0ff','#1f8fd6')+
+    `<g transform="translate(62 52)"><circle r="32" fill="#ffd23f" ${SW}/><circle cx="-11" cy="-8" r="4" fill="${O}"/><circle cx="11" cy="-8" r="4" fill="${O}"/><path d="M-13 14 H13" ${SW} stroke-width="4"/></g>`+
+    `<g transform="translate(122 40) rotate(12)"><circle r="20" fill="#ffd23f" ${SW}/><path d="M-11 -6 q4 -5 8 0 M3 -6 q4 -5 8 0" fill="none" ${SW} stroke-width="2.5"/><path d="M-11 3 Q0 18 11 3Z" fill="#8a1d2e" ${SW} stroke-width="2.5"/><path d="M-18 -2 q-4 8 -1 12" fill="none" stroke="#6be3ff" stroke-width="4" stroke-linecap="round"/></g>`+
+    `<g transform="translate(126 80)">${txt(0,0,'HA!',14,'#fff','stroke="'+O+'" stroke-width="1"')}</g>`,
+  know:()=>bg('#8bd450','#4c9a2a')+
+    `<g transform="translate(64 48)"><path d="M-22 -4 a22 22 0 1 1 44 0 q0 12 -10 20 v8 h-24 v-8 q-10 -8 -10 -20Z" fill="#fff3a0" ${SW}/><rect x="-12" y="24" width="24" height="12" rx="3" fill="#c3cad6" ${SW} stroke-width="2.5"/><path d="M-6 10 l6 -10 l6 10" fill="none" ${SW} stroke-width="2.5"/><path d="M-36 -26 l-7 -6 M36 -26 l7 -6 M0 -36 v-8 M-40 0 h-8 M40 0 h8" stroke="#fff" stroke-width="3" stroke-linecap="round"/></g>`+
+    `<g transform="translate(124 60)"><ellipse cx="0" cy="6" rx="18" ry="20" fill="#9e7b5a" ${SW}/><circle cx="-7" cy="0" r="7" fill="#fff" ${SW} stroke-width="2"/><circle cx="7" cy="0" r="7" fill="#fff" ${SW} stroke-width="2"/><circle cx="-7" cy="0" r="3" fill="${O}"/><circle cx="7" cy="0" r="3" fill="${O}"/><path d="M-3 7 L0 12 L3 7Z" fill="#ffb547" ${SW} stroke-width="1.5"/><path d="M-14 -12 l-4 -8 l9 4 M14 -12 l4 -8 l-9 4" fill="#9e7b5a" ${SW} stroke-width="2"/></g>`,
+  roadtrip:()=>bg('#ffcf73','#f29f05')+
+    `<path d="M0 100 L62 46 H98 L160 100Z" fill="#5b5f73"/><path d="M80 52 V60 M80 68 V78 M80 86 V100" stroke="#fff" stroke-width="3"/>`+
+    `<g transform="translate(78 74)"><rect x="-28" y="-12" width="56" height="20" rx="6" fill="#e2364b" ${SW}/><path d="M-18 -12 l6 -12 h24 l6 12Z" fill="#c3e8ff" ${SW} stroke-width="2.5"/><rect x="-20" y="-34" width="40" height="8" rx="2" fill="#9e7b5a" ${SW} stroke-width="2"/><circle cx="-16" cy="10" r="6" fill="${O}"/><circle cx="16" cy="10" r="6" fill="${O}"/></g>`+
+    `<g transform="translate(130 28)"><rect x="-2" y="0" width="4" height="30" fill="#8a5426"/><rect x="-24" y="-14" width="48" height="18" rx="3" fill="#2fae4e" ${SW} stroke-width="2"/>${txt(0,0,'N1',11,'#fff')}</g>`+
+    `<circle cx="28" cy="24" r="12" fill="#fff3a0" ${SW} stroke-width="2"/>`,
   _cards:()=>bg('#2fb36b','#137a46')+card(64,54,-10,'Q','H')+card(96,54,10,'K','S'),
   _board:()=>bg('#7a6cf0','#4636b8')+die(64,54,30,4,'#fff',-10)+pawn(104,56,'#ffd23f',1.3)
 };
 // a few likely alternative keys for games that other sessions add
 const ALIAS={islands:'island',settlers:'island',builders:'island',yahtzee:'yatzy',dice:'yatzy',colourclash:'clash',colorclash:'clash',uno:'clash',
-  words:'word',wordtiles:'word',scrabble:'word',property:'property',trading:'property',conquer:'conquest',world:'conquest',risk:'conquest',mastermind:'codebreaker',rummikub:'tiles',categories:'cats',mahjongg:'mahjong',majong:'mahjong',tilematch:'mahjongsolo',mjsolo:'mahjongsolo'};
+  words:'word',wordtiles:'word',scrabble:'word',property:'property',trading:'property',conquer:'conquest',world:'conquest',risk:'conquest',mastermind:'codebreaker',rummikub:'tiles',categories:'cats',mahjongg:'mahjong',majong:'mahjong',tilematch:'mahjongsolo',mjsolo:'mahjongsolo',fillblanks:'blanks',namethree:'three',everyday:'know',straightface:'straight'};
 let n=0;
 window.gameArt=function(key,fallback){
   const k=A[key]?key:ALIAS[key]&&A[ALIAS[key]]?ALIAS[key]:(fallback||'_cards');

@@ -171,6 +171,27 @@
   .catans:disabled{opacity:.45}
   .catvote{display:flex;gap:10px;align-items:center;background:var(--panel);border-radius:14px;padding:10px}
   .catvote>div{flex:1;display:flex;flex-direction:column} .catvote b{font-size:20px;word-break:break-word} .catvote small{font-weight:700}
+  /* cheeky blanks & straight face */
+  .blq{background:#141414;color:#fff;border-radius:18px;padding:22px;font-size:clamp(22px,3vw,38px);font-weight:800;width:min(100%,520px);min-height:200px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 6px 18px rgba(0,0,0,.5);border:3px solid #fff;line-height:1.25}
+  .blq small{font-size:13px;opacity:.6;margin-top:14px;font-weight:700}
+  .blq.sm{font-size:21px;min-height:0;padding:16px;width:100%}
+  .blgap{display:inline-block;width:3.5em;height:.9em;vertical-align:baseline;border-bottom:4px solid var(--gold);margin:0 .1em}
+  .bla{background:#fff;color:#141414;border-radius:16px;padding:16px;font-size:clamp(17px,1.9vw,24px);font-weight:700;text-align:left;line-height:1.3;max-width:420px;box-shadow:0 4px 12px rgba(0,0,0,.4);display:flex;flex-direction:column;gap:8px}
+  .bla.back{min-width:90px;align-items:center;font-size:28px;padding:10px}
+  .bla small{font-size:14px;color:#6b2a5e;font-weight:800}
+  .bla.dim,button.bla.dim:disabled{opacity:.5} button.bla:disabled:not(.dim){opacity:1}
+  .bla.win{box-shadow:0 0 0 6px var(--gold),0 6px 18px rgba(0,0,0,.5)}
+  .blfill{color:#b01e5a;text-decoration:underline;text-decoration-color:var(--gold);text-underline-offset:3px}
+  .blgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;width:min(100%,1200px);margin:0 auto}
+  .blgrid .bla{max-width:none}
+  .blhand{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .blcard{background:#fff;color:#141414;text-align:left;font-size:16px;min-height:84px;border:3px solid transparent;line-height:1.25}
+  .blcard.on{border-color:var(--gold);background:#fff6d6}
+  .sfcard{background:#fff;color:#141414;border:5px solid;border-radius:20px;padding:18px;font-size:24px;font-weight:800;line-height:1.3;display:flex;flex-direction:column;gap:12px}
+  .sfcard small{color:#fff;border-radius:10px;padding:4px 10px;font-size:14px;align-self:flex-start}
+  .sfgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;width:min(100%,1000px);margin:0 auto}
+  .sfp{background:rgba(255,255,255,.12);color:#fff;display:flex;flex-direction:column;align-items:center;gap:4px;border:3px solid transparent}
+  .sfp.on{background:#e0443a;border-color:#fff} .sfp:disabled{opacity:1} .sfp.out,.sfp.out:disabled{opacity:.45}
 </style>
 <link rel="stylesheet" href="theme.css">
 <script src="art.js"></script>
@@ -875,6 +896,820 @@ GAMES.trivia={name:'Trivia Night',blank:{ans:{},gain:{}},icon:'🧠',group:'part
   }
 };
 function tvNext(r,now){ const s=r.s; s.qi++; if(s.qi>=s.qs.length){ finish(r,topScorers(r)); say(r,r.s.winMsg.replace('🏆','')); return; } tvStartQ(r,now); }
+/* ======================= Grown-ups' table: Cheeky Blanks, Straight Face (+ Name Three, Everyday Smarts, Road Trip SA) ======================= */
+GROUPS.splice(1,0,['grown','🍷 Grown-ups (with family modes)']);
+const lines=(txt)=>txt.split('\n').map(l=>l.trim()).filter(Boolean);
+/* ---------- Cheeky Blanks: f = family, a = grown-ups, x = Christmas (family), X = Christmas (grown-ups) ---------- */
+const BL_Q=lines(`f|What's that smell coming from the holiday-house kitchen? ___.
+f|Load shedding was much more fun this year thanks to ___.
+f|Oupa's secret to a long and happy life: ___.
+f|The real reason the braai took four hours: ___.
+f|Breaking news: Kruger Park rangers are baffled by ___.
+f|What's at the bottom of Ouma's handbag? ___.
+f|The newest flavour of crisps at the spaza: ___.
+f|Tonight's family meeting is about ___.
+f|I never leave home without ___.
+f|What got us banned from the caravan park? ___.
+f|The worst thing to find in your padkos: ___.
+f|The real reason the Springboks keep winning: ___.
+f|What did the dog dig up in the garden this time? ___.
+f|The school concert was ruined by ___.
+f|Scientists have finally explained ___.
+f|My secret superpower is ___.
+f|The neighbours have complained about ___ again.
+f|Coming soon to local TV: a reality show all about ___.
+f|What's at the bottom of the cooler box? ___.
+f|Petrol is so expensive that this holiday we're travelling by ___.
+f|The tour guide pointed at ___ and everybody took photos.
+f|What I really want for my birthday: ___.
+f|It's not a real party until somebody brings ___.
+f|What is the family group chat fighting about now? ___.
+f|The surprise ingredient in Tannie's milk tart: ___.
+f|Why is Dad hiding in the garage? ___.
+f|My life coach says the answer to everything is ___.
+f|What's really holding the holiday house together? ___.
+f|The museum's exciting new exhibit: ___.
+f|Tonight on the news: local man arrested for ___.
+f|The real reason the queue at Home Affairs takes so long: ___.
+f|I knew it was going to be a good day when I saw ___.
+f|The latest fitness craze sweeping the nation: ___.
+f|In the year 2050, every South African will own ___.
+f|___: that's how I want to be remembered.
+f|Grandpa's war stories somehow always end with ___.
+f|The worst thing to bring to a bring-and-braai: ___.
+f|Instead of a dog, we adopted ___.
+f|The rugby match was abandoned because of ___.
+f|My spirit animal is ___.
+f|What keeps me awake at night? ___.
+f|The holiday-house guestbook just says: "Thanks for ___."
+f|Why did the minibus taxi stop in the middle of the road? ___.
+f|The car guard gave me a thumbs up for ___.
+f|Our family motto: "Never forget ___."
+f|My teacher always said I'd end up with ___.
+a|What ended my last relationship? ___.
+a|The real reason the honeymoon was cut short: ___.
+a|What's hiding in my search history? ___.
+a|After three glasses of wine I become an expert on ___.
+a|My dating profile says I enjoy long walks on the beach and ___.
+a|The worst thing to mention in a wedding speech: ___.
+a|The hangover cure nobody talks about: ___.
+a|What did I wake up next to after the school reunion? ___.
+a|Rule number one of the holiday house: never mention ___ in the hot tub.
+a|The bachelor party will forever be remembered for ___.
+a|My therapist says all my problems started with ___.
+a|The secret to a long and happy marriage: ___.
+a|What the neighbours heard through the wall last night: ___.
+a|My mother-in-law's love language is ___.
+a|Nothing ruins a romantic dinner quite like ___.
+a|Tonight's entertainment at the office year-end function: ___.
+a|Why was I asked to leave the wine farm? ___.
+a|The one thing you should never bring on a first date: ___.
+a|I'm not drunk. I'm just full of ___.
+a|My love life lately? Basically ___.
+a|What I'd rather do than go to another baby shower: ___.
+a|The worst thing to find in a hotel bed: ___.
+a|Doctor, it hurts every time I think about ___.
+a|What made the dominee blush at the wedding? ___.
+a|Text from my ex at 2 a.m.: "I really miss ___."
+a|My midlife crisis will mostly involve ___.
+a|Being a grown-up is mostly just ___.
+a|The group chat went very quiet after someone sent ___.
+a|What's way sexier than it has any right to be? ___.
+a|Swipe right if you're into ___.
+a|Tonight's dress code: smart casual and ___.
+a|My body is a temple. A temple of ___.
+a|What's the real reason they call it "sundowners"? ___.
+a|The ladies' book club stopped reading books after ___.
+a|What happens on tour stays on tour, except ___.
+a|I knew the date was going badly when they brought up ___.
+x|Santa got stuck in the chimney because of ___.
+x|What's waiting under the tree this year? ___.
+x|Rudolph's nose isn't red from the cold. It's from ___.
+x|Christmas in South Africa means 35 degrees, a swimming pool and ___.
+x|This year the elves are on strike because of ___.
+x|The best part of Christmas lunch: ___.
+x|What did I find in my Christmas stocking? ___.
+x|Secret Santa went horribly wrong when somebody gave ___.
+x|Forget the turkey. This Christmas we're having ___.
+X|Mrs Claus is getting a little tired of ___.
+X|What really happened at the Christmas office party? ___.
+X|Why is Santa on the naughty list this year? ___.
+X|The secret ingredient in Aunty's Christmas punch: ___.
+X|New Year's Eve plans: a cooler box, some fireworks and ___.`).map(l=>({k:l[0],t:l.slice(2)}));
+const BL_A=lines(`f|a suspicious amount of biltong
+f|Oupa's false teeth
+f|a sunburnt tourist
+f|load shedding
+f|a very confident seagull
+f|the last koeksister
+f|a dassie with an attitude problem
+f|the neighbour's chickens
+f|a slightly damp sleeping bag
+f|an emergency braai
+f|the family group chat
+f|Tannie's famous milk tart
+f|a minibus taxi with a sound system
+f|Dad's socks with sandals
+f|a broken camping chair
+f|forty-seven mosquito bites
+f|an angry hadeda at 5 a.m.
+f|the Wi-Fi password
+f|a cooler box full of regret
+f|a monkey stealing a sandwich
+f|a very soggy sandwich
+f|the world's longest voice note
+f|a pothole the size of a swimming pool
+f|a baboon with a handbag
+f|ten litres of sunscreen
+f|the last slice of pizza
+f|a very long queue
+f|a goat that thinks it's a dog
+f|my uncle's karaoke solo
+f|a stubborn donkey
+f|a rugby ball through the window
+f|an over-enthusiastic car guard
+f|finally finding the remote
+f|Ouma's handbag
+f|a tin of pilchards
+f|the dreaded family photo
+f|a spider the size of my hand
+f|an extra-large bowl of custard
+f|somebody else's slops
+f|a forgotten cake in the oven
+f|the dog's birthday party
+f|a slightly haunted caravan
+f|an inflatable flamingo
+f|a trampoline accident
+f|a surprise visit from the in-laws
+f|a lost car key on the beach
+f|a board game that never ends
+f|three hours of holiday traffic
+f|the smell of wet dog
+f|a very dramatic exit
+f|an awkward family hug
+f|the neighbour's leaf blower
+f|a suspicious-looking sausage
+f|far too much garlic
+f|a mild case of sunstroke
+f|a cat that hates everybody
+f|a bucket of fried chicken
+f|Grandad's dance moves
+f|an unexpected hailstorm
+f|a fake moustache
+f|an elephant blocking the road
+f|the shortest holiday ever
+f|a crying toddler on a long flight
+f|a very serious game of cards
+f|a box of rusks
+f|a wet towel on the bed
+f|the last roll of toilet paper
+f|a sneeze in slow motion
+f|a hippo in the swimming pool
+f|a jar of mystery jam
+f|a pile of washing nobody wants to fold
+f|the kids' science project
+f|a bag of oranges on the back seat
+f|a tortoise crossing the road very slowly
+f|my secret dance routine
+f|twelve kilograms of boerewors
+f|a paddling pool with a hole in it
+f|a wobbly restaurant table
+f|the man selling sunglasses at the robot
+f|a very proud cat with a dead mouse
+f|Dad's terrible jokes
+f|a shocking soapie plot twist
+f|a selfie with a lion
+f|a car that only starts on Tuesdays
+f|Granny's knitting needles
+f|a burnt potjie
+f|the ice-cream van's tune
+f|a runaway shopping trolley
+f|a pair of very tight cycling shorts
+f|my lucky underpants
+f|socks that don't match
+f|a passive-aggressive note on the fridge
+f|the neighbour's rooster
+f|a lifetime supply of rooibos
+f|an unpaid parking ticket
+f|sand in my sandwich
+f|an exploding can of cooldrink
+f|an angry goose
+f|a man with a metal detector
+f|a goldfish called Kevin
+f|my imaginary friend
+f|a jumping castle
+f|a slow puncture
+f|an emotional-support penguin
+f|a backseat driver
+f|a very long sermon
+f|the loudest snore in history
+f|an enormous pumpkin
+f|an unfortunate tan line
+f|a dog in a raincoat
+f|a nice long nap
+f|my mother's disappointed face
+f|the dog's guilty face
+f|a fight over the aircon
+f|an ostrich race
+f|the last chair at the table
+f|a weed-eater at 7 a.m. on a Sunday
+f|forgetting the braai tongs
+f|a fridge full of condiments and no food
+f|the tiny umbrella from my drink
+f|a fridge magnet from every town in the Karoo
+f|a beard full of crumbs
+f|my neighbour's opinions about the municipality
+f|a lizard in the shower
+f|a toddler with a permanent marker
+f|a picnic blanket covered in ants
+f|ninety-nine unread emails
+f|the world's slowest waiter
+f|a two-hour power nap
+f|a suitcase that won't close
+f|my best Afrikaans accent
+f|a squeaky trolley wheel
+f|a car full of beach sand
+a|a tequila-fuelled decision
+a|my ex
+a|the walk of shame
+a|unwanted advice from my mother-in-law
+a|a three-day hangover
+a|the morning after the night before
+a|skinny-dipping in the farm dam
+a|a tan line in a very strange place
+a|a midlife-crisis motorbike
+a|a dating-app disaster
+a|an awkward first kiss
+a|a box of wine with a little tap
+a|an accidental "reply all"
+a|a mysterious bruise from last night
+a|a tattoo I deeply regret
+a|a bottle of very cheap brandy
+a|leopard-print underpants
+a|my browser history
+a|the pool boy
+a|a hen party on a party bus
+a|naked yoga
+a|a hot tub full of strangers
+a|my third divorce
+a|the bartender's phone number
+a|an unexpected lap dance
+a|crying in the shower
+a|a mysterious stain on the couch
+a|handcuffs left over from the costume party
+a|a fake tan gone horribly wrong
+a|sleeping on the couch again
+a|a passionate argument about the dishwasher
+a|my ex, who still uses my streaming password
+a|a brandy-fuelled confession
+a|the hairiest chest in the Free State
+a|far too many shooters
+a|a very revealing swimming costume
+a|couples counselling
+a|a "quick drink" that lasted until sunrise
+a|a crush on the weather presenter
+a|a spicy message sent to the family group by mistake
+a|an extremely flirty tannie
+a|somebody being sick in the bushes
+a|a girls' night that went too far
+a|the office gossip
+a|a 3 a.m. kebab
+a|a love bite at a funeral
+a|the drunk uncle at the wedding
+a|my questionable life choices
+a|a dad bod
+a|mom jeans
+a|the best man's speech
+a|forgetting my partner's birthday
+a|a wardrobe malfunction
+a|an ice-cold shower
+a|a bottle of massage oil
+a|a box of very old condoms
+a|an ex who turned up uninvited
+a|a little blue pill
+a|a very sweaty nightclub
+a|a dating-app date with a mime
+a|a strategically placed fig leaf
+a|wine o'clock
+a|a hot-water bottle and a cold partner
+a|the neighbour's very thin walls
+a|my Friday-night playlist
+a|a "harmless" game of strip poker
+a|a sexy firefighter calendar
+a|a pair of edible underpants
+a|my mother finding out
+a|a very loud bedroom
+a|my personal trainer's buns
+a|the boss's secret karaoke video
+a|being "between jobs" for six years
+x|a sunburnt Santa
+x|a plastic Christmas tree from 1987
+x|reindeer droppings on the roof
+x|leftover gammon
+x|the same Christmas album, on repeat
+x|a cracker that won't crack
+x|a Christmas pudding with a coin hidden inside
+x|a beach umbrella and a Santa hat
+x|an elf on a very long smoke break
+x|Secret Santa socks
+x|carols at full volume
+x|far too much trifle
+x|a family fight over the turkey
+x|the paper crown from the cracker
+x|Santa's bad back
+x|"batteries not included"
+x|a fruitcake older than me
+x|a Christmas tree that fell over
+x|a 4 a.m. present ambush by the kids
+x|fireworks scaring the dog
+X|tinsel in places tinsel should never be
+X|a reindeer with a hangover
+X|mistletoe in the bathroom
+X|a very drunk Father Christmas
+X|eggnog with far too much rum
+X|Santa's very naughty list`).map(l=>({k:l[0],t:l.slice(2)}));
+function blOk(k,pack,xm){ if(k==='f') return true; if(k==='a') return pack==='adult'; if(k==='x') return xm!=='off'; if(k==='X') return xm!=='off'&&pack==='adult'; return false; }
+function blQPool(pack,xm){ let p=BL_Q.map((c,i)=>i).filter(i=>blOk(BL_Q[i].k,pack,xm)); if(xm==='only') p=p.filter(i=>/x/i.test(BL_Q[i].k)); return p; }
+const blAPool=(pack,xm)=>BL_A.map((c,i)=>i).filter(i=>blOk(BL_A[i].k,pack,xm));
+const cap1=t=>t.charAt(0).toUpperCase()+t.slice(1);
+function blFill(q,ans,html){
+  const E=html?esc:(x=>x), B=x=>html?`<b class="blfill">${esc(x)}</b>`:x;
+  ans=String(ans).trim();
+  if(!q.includes('___')) return E(q)+' '+B(cap1(ans.replace(/[.!]+$/,'')))+'.';
+  const i=q.indexOf('___'), pre=q.slice(0,i); let post=q.slice(i+3);
+  const first=!pre.trim()||/[?!.]\s*$/.test(pre);
+  if(/[.!?]$/.test(ans)&&/^[.!?]/.test(post)) post=post.slice(1);
+  return E(pre)+B(first?cap1(ans):ans)+E(post);
+}
+const blSpeak=q=>q.replace(/___/g,'blank');
+const blAnsText=(s,sub)=>sub?(sub.w!=null?sub.w:BL_A[sub.a].t):'';
+function blDraw(s){
+  if(s.ap>=s.aDeck.length){ const held=new Set([...Object.values(s.hand).flat(),...Object.values(s.sub).map(x=>x.a).filter(x=>x!=null)]);
+    s.aDeck=shuffle(blAPool(s.pack,s.xm).filter(i=>!held.has(i))); s.ap=0; }
+  return s.aDeck[s.ap++];
+}
+function blRound(r){
+  const s=r.s; s.round++; s.phase='play'; s.sub={}; s.reveal=[]; s.win=null;
+  if(s.qp>=s.qDeck.length){ s.qDeck=shuffle(blQPool(s.pack,s.xm)); s.qp=0; }
+  s.q=s.qDeck[s.qp++];
+  r.order.forEach(p=>{ const h=s.hand[p]||[]; while(h.length<s.handN) h.push(blDraw(s)); s.hand[p]=h; });
+  say(r,`${nameOf(r,s.judge)} is the judge. ${blSpeak(BL_Q[s.q].t)}`);
+}
+function blToJudge(r){ const s=r.s; s.phase='judge'; s.reveal=shuffle(Object.keys(s.sub)); blReadAll(r); }
+function blReadAll(r){ const s=r.s, q=BL_Q[s.q].t; say(r,s.reveal.map((p,i)=>`${i+1}. ${blFill(q,blAnsText(s,s.sub[p]),false)}`).join(' ... ')); }
+GAMES.blanks={name:'Cheeky Blanks',blank:{hand:{},sub:{},wild:{},reveal:[],aDeck:[],qDeck:[]},icon:'😈',group:'grown',min:3,max:12,
+  blurb:'Fill the gap with the funniest card in your hand. The judge picks the winner. Grown-up or family cards.',
+  opts:[{k:'pack',label:'Cards',vals:['adult','family'],labels:['Grown-ups (cheeky)','Family friendly'],def:'adult'},
+        {k:'xmas',label:'Christmas cards',vals:['off','mix','only'],labels:['Off','Mixed in','Christmas only'],def:'mix'},
+        {k:'target',label:'Play to',vals:[5,7,10],def:5},{k:'wild',label:'Write-your-own cards',vals:[0,1,3],labels:['None','1 each','3 each'],def:1}],
+  rules:['Every player gets <b>7 answer cards</b> on their phone.',
+    'Each round one player is the <b>judge</b> (it moves round the table). The tablet shows a question card with a gap ___ and reads it out.',
+    'Everybody else picks the answer card from their hand that makes the <b>funniest</b> sentence, and taps <b>Play this card</b>. You can also use a <b>write-your-own</b> card and type anything you like.',
+    'When everyone has played, the tablet shows all the answers in a random order (nobody knows whose is whose) and reads them out.',
+    'The judge picks their favourite on their phone (or taps it on the tablet). That player wins the round and gets <b>1 point</b>.',
+    'Hand full of duds? Tap <b>Swap my whole hand</b> – it costs 1 point.',
+    'First to the target score wins. Pick <b>Family friendly</b> in the lobby when the kids are playing, and switch the Christmas cards on or off.'],
+  init(r){ const s=r.s; s.pack=opt(r,'pack'); s.xm=opt(r,'xmas'); s.target=opt(r,'target'); s.handN=7; s.round=0; s.gid=Math.random().toString(36).slice(2,8);
+    s.qDeck=shuffle(blQPool(s.pack,s.xm)); s.qp=0; s.aDeck=shuffle(blAPool(s.pack,s.xm)); s.ap=0; s.hand={}; s.sub={}; s.wild={};
+    const w=opt(r,'wild'); r.order.forEach(p=>s.wild[p]=w); s.judge=r.order[rint(r.order.length)]; blRound(r); },
+  act(r,pid,a,now){
+    const s=r.s;
+    switch(a.type){
+      case 'play':{ if(s.phase!=='play') fail('Not now'); if(pid===TABLE) fail('Play your card on your phone'); if(pid===s.judge) fail("You're the judge this round");
+        if(s.sub[pid]) fail('You already played'); const h=s.hand[pid]||[];
+        if(a.w!=null){ const t=String(a.w).replace(/\s+/g,' ').trim().slice(0,70); if(!t) fail('Write something first'); if(!(s.wild[pid]>0)) fail('No write-your-own cards left');
+          s.wild[pid]--; s.sub[pid]={w:t}; }
+        else { const i=+a.i; if(!(i>=0&&i<h.length)) fail('Pick a card'); s.sub[pid]={a:h[i]}; h.splice(i,1); s.hand[pid]=h; }
+        if(r.order.filter(p=>p!==s.judge).every(p=>s.sub[p])) blToJudge(r); return; }
+      case 'judgeNow': if(s.phase!=='play') fail('Not now'); if(pid!==TABLE&&pid!==s.judge) fail('Only the judge or the tablet can do that');
+        if(Object.keys(s.sub).length<1) fail('Nobody has played yet'); blToJudge(r); return;
+      case 'swap':{ if(s.phase!=='play'||s.sub[pid]) fail('Only before you play'); if(pid===TABLE) fail('Do this on your phone'); if(scoreOf(r,pid)<1) fail('You need at least 1 point to swap');
+        award(r,pid,-1); const old=s.hand[pid]||[]; s.hand[pid]=[]; while(s.hand[pid].length<s.handN) s.hand[pid].push(blDraw(s)); s.aDeck=[...s.aDeck,...old];
+        addLog(r,`${nameOf(r,pid)} swapped their hand (−1)`); return; }
+      case 'read': if(s.phase==='judge') blReadAll(r); else say(r,blSpeak(BL_Q[s.q].t)); return;
+      case 'pick':{ if(s.phase!=='judge') fail('Not now'); if(pid!==TABLE&&pid!==s.judge) fail('Only the judge picks');
+        if(!s.sub[a.p]) fail('Pick one of the answers'); s.win=a.p; s.phase='won'; award(r,a.p,1);
+        const line=blFill(BL_Q[s.q].t,blAnsText(s,s.sub[a.p]),false); addLog(r,`${nameOf(r,a.p)} wins: ${line}`);
+        if(scoreOf(r,a.p)>=s.target){ finish(r,[a.p]); say(r,`${line} ... ${nameOf(r,a.p)} wins the game!`); }
+        else say(r,`${line} ... Point to ${nameOf(r,a.p)}!`); return; }
+      case 'next': if(s.phase!=='won') fail('Not yet'); s.judge=nextIn(r.order,s.judge)||r.order[0]; blRound(r); return;
+    }
+    fail('Unknown move');
+  },
+  turn(r){ const s=r.s; return s.phase==='play'?r.order.filter(p=>p!==s.judge&&!s.sub[p]):s.phase==='judge'?[s.judge]:[]; },
+  chip(r,p){ const s=r.s; return `${scoreOf(r,p)} pts${p===s.judge?' · 👑 judge':s.phase==='play'?(s.sub[p]?' · ✅':' · 🤔'):''}`; },
+  table(r){
+    const s=r.s, q=BL_Q[s.q].t, n=Object.keys(s.sub).length, need=r.order.length-1;
+    const qcard=`<div class="blq"><div>${esc(q).replace('___','<span class="blgap"></span>')}</div><small>😈 Cheeky Blanks</small></div>`;
+    if(s.phase==='play') return `<div class="turnbar">Round ${s.round} · 👑 ${esc(nameOf(r,s.judge))} is the judge<small>${n} of ${need} played · first to ${s.target} wins</small></div>
+      <div class="stage" style="align-items:center">${qcard}<div class="col" style="align-items:center"><div class="cards">${r.order.filter(p=>p!==s.judge).map(p=>`<div class="bla back ${s.sub[p]?'':'dim'}">${s.sub[p]?'✅':'…'}<small>${esc(nameOf(r,p))}</small></div>`).join('')}</div>
+      <div class="row"><button class="ghost" data-act="g" data-a="read">🔊 Read again</button>${n>=1&&n<need?'<button class="ghost" data-act="g" data-a="judgeNow">Judge now (skip the slow ones)</button>':''}</div></div></div>${r.status==='over'?'':`<div class="row">${leaderboard(r)}</div>`}`;
+    const cards=s.reveal.map((p,i)=>{ const won=s.phase==='won'&&p===s.win, show=s.phase==='won';
+      return `<button class="bla ${won?'win':''} ${show&&!won?'dim':''}" data-act="g" data-a="pick" data-p="${p}" ${show?'disabled':''}><span class="muted" style="color:#777">${i+1}</span><div>${blFill(q,blAnsText(s,s.sub[p]),true)}</div>${show?`<small>${won?'🏆 ':''}${esc(nameOf(r,p))}${s.sub[p].w!=null?' ✏️':''}</small>`:''}</button>`; }).join('');
+    if(s.phase==='judge') return `<div class="turnbar">👑 ${esc(nameOf(r,s.judge))}, pick the funniest!<small>Pick on your phone, or tap a card here</small></div>
+      <div class="stage">${qcard}</div><div class="blgrid">${cards}</div><div class="row"><button class="ghost" data-act="g" data-a="read">🔊 Read them all again</button></div>`;
+    return `<div class="turnbar">🏆 ${esc(nameOf(r,s.win))} wins round ${s.round}!<small>Judge: ${esc(nameOf(r,s.judge))}</small></div>
+      <div class="blgrid">${cards}</div>${r.status==='over'?'':`<div class="row"><button class="huge" style="max-width:420px" data-act="g" data-a="next">Next round ▶</button></div>`}<div class="row">${leaderboard(r)}</div>`;
+  },
+  phoneKey(r){ const s=r.s; return s.phase==='play'&&pid!==s.judge&&!s.sub[pid]?`bl${s.gid}_${s.round}_${blSel}_${(s.hand[pid]||[]).join('.')}_${s.wild[pid]||0}_${scoreOf(r,pid)}`:null; },
+  phone(r){
+    const s=r.s, q=BL_Q[s.q].t, me=s.sub[pid];
+    if(blSelR!==`${s.gid}_${s.round}`){ blSelR=`${s.gid}_${s.round}`; blSel=-1; }
+    const qcard=`<div class="blq sm"><div>${esc(q).replace('___','<span class="blgap"></span>')}</div></div>`;
+    if(r.status==='over') return leaderboard(r);
+    if(s.phase==='play'){
+      if(pid===s.judge) return statusHTML(true,"👑 You're the judge",'Read the card out loud. Everyone else is picking an answer…')+qcard+`<p class="center">${Object.keys(s.sub).length} of ${r.order.length-1} played</p>`+(Object.keys(s.sub).length?'<button class="big ghost" data-act="g" data-a="judgeNow">Start judging now</button>':'');
+      if(me) return statusHTML(false,'✅ Card played','Waiting for the others…')+qcard+`<div class="bla" style="margin:0 auto"><div>${blFill(q,blAnsText(s,me),true)}</div></div>`;
+      const h=s.hand[pid]||[], wl=s.wild[pid]||0;
+      return qcard+`<p class="center muted">Tap a card to see how it reads, then play it.</p>
+        ${blSel>=0&&h[blSel]!=null?`<div class="bla" style="margin:0 auto"><div>${blFill(q,BL_A[h[blSel]].t,true)}</div></div><button class="big green" data-act="blPlay">✅ Play this card</button>`:''}
+        <div class="blhand">${h.map((c,i)=>`<button class="blcard ${i===blSel?'on':''}" data-act="blSel" data-i="${i}">${esc(cap1(BL_A[c].t))}</button>`).join('')}</div>
+        ${wl>0?`<div class="panel"><b>✏️ Write your own</b> <span class="muted">(${wl} left)</span><input id="blw" maxlength="70" autocomplete="off" placeholder="Type your answer…" value="${esc(blW)}"><button class="big" data-act="blWrite">Play my own answer</button></div>`:''}
+        <button class="ghost" data-act="g" data-a="swap" ${scoreOf(r,pid)<1?'disabled':''}>🔄 Swap my whole hand (−1 point)</button>`;
+    }
+    if(s.phase==='judge'){
+      if(pid===s.judge) return statusHTML(true,'👑 Pick the funniest!','Tap your favourite')+qcard+`<div class="col">${s.reveal.map(p=>`<button class="bla" style="width:100%" data-act="g" data-a="pick" data-p="${p}"><div>${blFill(q,blAnsText(s,s.sub[p]),true)}</div></button>`).join('')}</div>`;
+      return statusHTML(false,`👑 ${esc(nameOf(r,s.judge))} is choosing…`,me?'Fingers crossed!':'You sat this one out')+(me?`<div class="bla" style="margin:0 auto"><div>${blFill(q,blAnsText(s,me),true)}</div></div>`:'');
+    }
+    const won=s.win===pid;
+    return statusHTML(won,won?'🏆 You won the round!':`🏆 ${esc(nameOf(r,s.win))} wins`,'')+`<div class="bla win" style="margin:0 auto"><div>${blFill(q,blAnsText(s,s.sub[s.win]),true)}</div></div>`+leaderboard(r)+`<button class="big" data-act="g" data-a="next">Next round ▶</button>`;
+  }
+};
+let blSel=-1, blSelR='', blW='';
+LOCAL.blSel=el=>{ const i=+el.dataset.i; blSel=blSel===i?-1:i; render(); };
+LOCAL.blPlay=()=>{ if(blSel<0) return toast('Tap a card first'); const i=blSel; act({type:'play',i}).then(ok=>{ if(ok) blSel=-1; }); };
+LOCAL.blWrite=()=>{ const el=document.getElementById('blw'), t=el?el.value.trim():''; if(!t) return toast('Write something first'); act({type:'play',w:t}).then(ok=>{ if(ok) blW=''; }); };
+if(typeof document!=='undefined') document.addEventListener('input',e=>{ if(e.target&&e.target.id==='blw') blW=e.target.value; });
+
+/* ---------- Name Three: name 3 things before the time runs out ---------- */
+const TH_GEN=lines(`things in a fridge|animals that can swim|things you take to the beach|yellow fruits|famous singers|things that are round|words that rhyme with "cat"|things in a bathroom|ice-cream flavours|things with wheels|things you plug in|colours of the rainbow|things with buttons|types of shoes|things that fly|green vegetables|jobs with a uniform|things in a handbag|superheroes|card or board games|pizza toppings|things that are cold|things that are hot|breakfast foods|dog breeds|things you do every morning|musical instruments|things in a classroom|countries in Europe|things that are sticky|sports played with a ball|things you can't eat|things made of wood|cartoon characters|famous landmarks|things you see at a wedding|excuses for being late|things that smell bad|things in a toolbox|insects|things you wear on your head|kinds of weather|things that are green|animals at the zoo|animated films|things that are soft|things in the sky|kitchen gadgets|birds|things that go "beep"|animals with a tail|cooldrinks or juices|things in a supermarket|things that need batteries|types of cheese|things you pack for camping|things that are scary|parts of a car|things that bounce|things you say to a baby|things in a garden|types of pasta|things that melt|ways to say hello in other languages|things a pirate has|desserts|things in space|apps on your phone|Olympic sports|things that come in pairs|things that are tiny|things you can recycle|things with stripes|reasons to call your mom|things you find under the couch|things that are red|things in a first-aid kit|famous people called John|ocean animals|things you do at a party|things that have keys|things in a hospital|types of hats|movies with animals in them|things that are loud|things you can fold|things that are sharp|famous duos|things you blow|things in a lunchbox|nursery rhymes|jobs that start with "P"|things you can throw|flowers|things that make you sneeze`).flatMap(l=>l.split('|')).map(t=>({t}));
+const TH_SA=lines(`South African cities|things you put on a braai|South African sweets or treats|Springbok rugby players (past or present)|provinces of South Africa|South African languages|things you see on a South African road trip|South African dishes|things you hear at a rugby match|South African beaches|things to do during load shedding|South African musicians|things you buy at a padstal|rivers in South Africa|South African slang words|things in a Karoo farmhouse|South African birds|national parks or game reserves in SA|places along the Garden Route|things in a South African lunchbox|things you see in a minibus taxi|South African TV shows|famous South Africans|things you say to a car guard|things you dunk in coffee|things at school sports day|Cape Town landmarks|things in Durban|things in Joburg or Pretoria|South African trees or plants|things on a steakhouse menu|things in Ouma's kitchen|things at the holiday house|things that happen in December in SA|Afrikaans words everybody knows|Zulu or Xhosa words everybody knows|Proteas cricket players (past or present)|things that bite in the bush|things you pack for the Kruger Park|mountain passes in SA|things you buy at the café|South African animals that aren't in the Big Five|things at a church bazaar|South African sports stars|towns in the Karoo|things in a potjie|South African radio or TV personalities|things on a South African number plate|things you see at a petrol station|things you hear at a braai`).flatMap(l=>l.split('|')).map(t=>({t,sa:true}));
+const TH_AF=lines(`dinge in die yskas|diere op 'n plaas|Afrikaanse sangers|dinge wat jy by 'n braai eet|dorpe in die Karoo|kleure|dinge in die badkamer|vrugte|groente|dinge wat jy vir vakansie inpak|Afrikaanse liedjies|sportsoorte|dinge wat jy by 'n padstal koop|voëls|dinge wat vlieg|dinge in die kombuis|beroepe|dinge wat rond is|dinge in Ouma se handsak|soorte koek of tert|dinge by die see|dinge in die tuin|dinge wat warm is|dinge wat koud is|Afrikaanse skrywers of digters|dele van 'n kar|speletjies wat kinders speel|drankies|diere in die Krugerwildtuin|plekke in Kaapstad|boerekos-geregte|dinge wat stink|Afrikaanse TV-programme|dinge in 'n klaskamer|dinge wat jy saans doen|dinge wat 'n boer nodig het|name wat met "J" begin|dinge in 'n kerk|soorte weer|dinge wat jy aantrek as dit koud is|dinge wat jy by die skool leer|diere wat kan swem|dinge wat geel is|dinge wat jy in 'n tent sit|Afrikaanse woorde vir "baie lekker"`).flatMap(l=>l.split('|')).map(t=>({t,af:true}));
+const TH_AD=lines(`things you shouldn't say on a first date|excuses for coming home late|things in a bachelor's fridge|hangover cures|things you regret after a big night out|places you shouldn't fall asleep|things you'd hide from your mother-in-law|cocktails|cheesy pick-up lines|things you do when nobody is watching|awkward things that happen at weddings|reasons to break up with someone|things you'd never post online|things that are sexy but shouldn't be|terrible names for a baby|things people lie about on dating apps|ways to sneak out of a party|things you say when you stub your toe (keep it clean!)|things that jiggle|words for being drunk|things that happen at the office party|things you'd buy with a million rand|reasons to call in sick|things you whisper|things that are better in bed|things that get you kicked out of a pub|things you do on a hen or stag night|things in a first-date outfit|things you shout at the TV during rugby|places to hide the wine|things your ex was bad at|signs that you're getting old|things you'd never say to your mother-in-law|things you do when you're tipsy`).flatMap(l=>l.split('|')).map(t=>({t,ad:true}));
+function thPool(mode,adult){ const base=mode==='sa'?TH_SA:mode==='af'?TH_AF:[...TH_GEN,...TH_SA]; return adult?[...base,...TH_AD]:base; }
+const thText=q=>(q.af?'Noem 3 ':'Name 3 ')+q.t;
+GAMES.three={name:'Name Three',blank:{last:{}},icon:'⏳',group:'party',min:2,max:20,
+  blurb:'Name 3 things in 5 seconds – sounds easy until everyone is staring at you!',
+  opts:[{k:'mode',label:'Prompts',vals:['mix','sa','af'],labels:['Mixed + SA','South Africa only','Afrikaans'],def:'mix'},{k:'adult',label:'Grown-up prompts',vals:[0,1],labels:['Off','On'],def:1},
+        {k:'secs',label:'Seconds',vals:[5,7,10],def:5},{k:'target',label:'Play to',vals:[5,8,12],def:8}],
+  rules:['Players take turns in the hot seat. When it\'s your turn, tap <b>Go</b> on your phone (or on the tablet).',
+    'The tablet shows and reads out a prompt like <b>"Name 3 things you put on a braai"</b>.',
+    'After the prompt is read, the clock starts: you have <b>5 seconds</b> (or whatever was chosen) to shout out three answers.',
+    'Everyone else decides: tap <b>✓ Got it</b> or <b>✗ Nope</b> on the tablet or on their phones. Nervous gibberish doesn\'t count!',
+    'Getting all three scores <b>1 point</b>. Then it\'s the next player\'s turn.',
+    'First to the target wins. Choose <b>Afrikaans</b> prompts for "Noem 3…" in Afrikaans, and switch grown-up prompts off for the kids.'],
+  init(r){ const s=r.s; s.secs=opt(r,'secs'); s.target=opt(r,'target'); s.mode=opt(r,'mode'); s.adult=opt(r,'adult');
+    s.deck=shuffle([...Array(thPool(s.mode,s.adult).length).keys()]); s.dp=0; s.cur=r.order[0]; s.phase='ready'; s.last={};
+    say(r,`Name Three! ${nameOf(r,s.cur)}, you're first. Tap go when you're ready.`); },
+  act(r,pid,a,now){
+    const s=r.s, pool=thPool(s.mode,s.adult);
+    const nextP=()=>{ s.cur=nextIn(r.order,s.cur)||r.order[0]; s.phase='ready'; s.endsAt=0; };
+    const judge=ok=>{ s.last={p:s.cur,q:s.q,ok:ok?1:0}; if(ok) award(r,s.cur,1); addLog(r,`${nameOf(r,s.cur)} ${ok?'✓':'✗'} ${s.q}`);
+      if(ok&&scoreOf(r,s.cur)>=s.target){ finish(r,[s.cur]); say(r,`${nameOf(r,s.cur)} wins!`); return; }
+      const was=s.cur; nextP(); say(r,`${ok?`Point to ${nameOf(r,was)}!`:'Ooh, not quite!'} ${nameOf(r,s.cur)}, you're up.`); };
+    switch(a.type){
+      case 'go':{ if(s.phase!=='ready') fail('Already going'); if(pid!==TABLE&&pid!==s.cur) fail(`It's ${nameOf(r,s.cur)}'s turn`);
+        if(s.dp>=s.deck.length){ s.deck=shuffle([...Array(pool.length).keys()]); s.dp=0; }
+        const q=pool[s.deck[s.dp++]]||pool[0]; s.q=thText(q); s.phase='show'; s.startAt=now+Math.min(4500,1400+s.q.length*55); say(r,s.q); return; }
+      case 'tick':
+        if(s.phase==='show'&&now>=s.startAt-150){ s.phase='run'; s.endsAt=now+s.secs*1000; buzz(r); return; }
+        if(s.phase==='run'&&now>=s.endsAt-150){ s.phase='judge'; buzz(r); say(r,'Time! Did they get three?'); } return;
+      case 'ok': case 'no':
+        if(!['show','run','judge'].includes(s.phase)) fail('Not now'); if(pid===s.cur) fail('The others decide!'); judge(a.type==='ok'); return;
+      case 'skipPlayer': if(s.phase!=='ready') fail('Only before the turn starts'); nextP(); say(r,`${nameOf(r,s.cur)}, you're up.`); return;
+    }
+    fail('Unknown move');
+  },
+  due(r,now){ const s=r.s; return (s.phase==='show'&&now>=s.startAt)||(s.phase==='run'&&now>=s.endsAt); },
+  turn(r){ const s=r.s; return s.phase==='judge'?r.order.filter(p=>p!==s.cur):[s.cur]; },
+  chip(r,p){ return `${scoreOf(r,p)} pts${p===r.s.cur&&r.status==='playing'?' · 🔥 hot seat':''}`; },
+  table(r){
+    const s=r.s, who=esc(nameOf(r,s.cur));
+    const last=s.last&&s.last.p?`<div class="muted center">Last turn: ${esc(nameOf(r,s.last.p))} ${s.last.ok?'✓ got it':'✗ missed'} – ${esc(s.last.q)}</div>`:'';
+    if(r.status==='over') return `<div class="row">${leaderboard(r)}</div>`;
+    const btns=`<div class="row"><button class="huge green" style="max-width:300px" data-act="g" data-a="ok">✓ Got 3!</button><button class="huge red" style="max-width:300px" data-act="g" data-a="no">✗ Nope</button></div>`;
+    if(s.phase==='ready') return `<div class="turnbar">🔥 ${who} is in the hot seat<small>First to ${s.target} points · ${s.secs} seconds per prompt</small></div>
+      <div class="row"><button class="huge" style="max-width:420px" data-act="g" data-a="go">⏳ Go!</button><button class="ghost" data-act="g" data-a="skipPlayer">Skip ${who}</button></div>${last}<div class="row">${leaderboard(r)}</div>`;
+    const big=`<div class="bigword" style="max-width:1100px;margin:0 auto">${esc(s.q)}</div>`;
+    if(s.phase==='show') return `<div class="turnbar">🔥 ${who}<small>Listen… the clock starts in a moment</small></div>${big}<div class="timer" style="opacity:.4">${s.secs}</div>${btns}`;
+    if(s.phase==='run') return `<div class="turnbar">🔥 ${who} – GO GO GO!</div>${big}${timerHTML(s.endsAt,s.secs,true)}${btns}`;
+    return `<div class="turnbar">⏰ Time! Did ${who} get three?</div>${big}${btns}`;
+  },
+  phone(r){
+    const s=r.s;
+    if(r.status==='over') return leaderboard(r);
+    const mine=pid===s.cur;
+    if(s.phase==='ready') return mine?statusHTML(true,"🔥 You're in the hot seat!",'Tap Go when you\'re ready')+`<button class="huge" data-act="g" data-a="go">⏳ Go!</button>`+leaderboard(r)
+      :statusHTML(false,`🔥 ${esc(nameOf(r,s.cur))} is up next`,'Get ready to judge!')+leaderboard(r);
+    const q=`<div class="panel center" style="font-size:26px;font-weight:900">${esc(s.q)}</div>`;
+    if(mine) return statusHTML(true,s.phase==='show'?'Listen…':s.phase==='run'?'GO! Shout them out!':'Time!',s.phase==='judge'?'The others are deciding…':'')+q+(s.phase==='run'?timerHTML(s.endsAt,s.secs,true):'');
+    return q+(s.phase==='run'?timerHTML(s.endsAt,s.secs):'')+`<div class="grid2"><button class="huge green" data-act="g" data-a="ok">✓ Got 3</button><button class="huge red" data-act="g" data-a="no">✗ Nope</button></div>`;
+  }
+};
+
+/* ---------- Straight Face: make them laugh, keep your own face straight ---------- */
+// type: J joke (read deadpan), D do this, V voice (voice;;line), T tongue twister
+const SF_TYPES={J:['😐 Read this joke with a straight face','#2f74e0'],D:['🎬 Do this','#a052e0'],V:['🎙️ Read this in a voice','#ff8c1a'],T:['👅 Say it fast three times','#2fae4e']};
+const SF_CARDS=lines(`f|J|Why don't hadedas need alarm clocks? Because they ARE the alarm clock.
+f|J|Why did the koeksister break up with the doughnut? It wanted someone a bit more twisted.
+f|J|Why did the springbok cross the road? To prove it wasn't a chicken.
+f|J|Why did the robot turn red? You would too if you had to change in the middle of the street.
+f|J|What do you call a sausage that tells jokes? A wurst comedian.
+f|J|Why did the braai master get fired? He kept grilling the guests.
+f|J|What do you call a sleeping dinosaur? A dino-snore.
+f|J|Why are elephants so wrinkly? Have you ever tried to iron one?
+f|J|What do you call a bear with no teeth? A gummy bear.
+f|J|Why can't you trust an atom? They make up everything.
+f|J|What did the ocean say to the beach? Nothing. It just waved.
+f|J|I'm reading a book about anti-gravity. It's impossible to put down.
+f|J|Why did the cow go to outer space? To see the mooooon.
+f|J|What do you call a cow with no legs? Ground beef.
+f|J|Why did the tomato blush? It saw the salad dressing.
+f|J|Load-shedding tip: if you sit very still in the dark, it looks exactly like meditation.
+f|J|Ouma says she isn't old, she's vintage. Oupa says he's a classic. The car says it's broken.
+f|J|What do you call a fish with no eyes? A fsh.
+f|J|Why did the golfer bring two pairs of trousers? In case he got a hole in one.
+f|J|I tried to catch some fog this morning. Mist.
+f|J|What's a vampire's favourite fruit? A neck-tarine.
+f|J|Why don't skeletons fight each other? They don't have the guts.
+f|J|My dog keeps eating the rusks. I think he has a crunch on me.
+f|J|What do you call a lazy kangaroo? A pouch potato.
+f|J|What's orange and sounds like a parrot? A carrot.
+f|J|I used to hate facial hair. Then it grew on me.
+f|J|How does a penguin build its house? Igloos it together.
+f|J|What do you call a lion that has eaten your mother's sister? An aunt-eater.
+f|J|My boerewors has been very quiet today. I think it's a bit coiled up.
+f|J|Why did the biltong go to the doctor? It was feeling a bit cured.
+f|J|Why don't eggs tell jokes? They'd crack each other up.
+f|J|Two antennas got married. The ceremony was dull, but the reception was excellent.
+f|D|Stare at the person on your left for ten seconds without blinking. Say nothing at all.
+f|D|Do your best impression of a hadeda waking up the whole neighbourhood.
+f|D|Slowly stand up, look everyone in the eye, and whisper: "The biltong knows."
+f|D|Walk across the room like it's the most important fashion show of your life.
+f|D|Announce, like a serious news reader, that the braai is finally ready.
+f|D|Sing "Happy Birthday" in the deepest voice you can manage.
+f|D|Act out ordering at a drive-through – but you are a cow.
+f|D|Explain very seriously why socks with sandals are the future of fashion.
+f|D|Do the robot dance for ten seconds, with beeping noises.
+f|D|Narrate the person on your right like a nature documentary presenter.
+f|D|Give a fifteen-second motivational speech to a teaspoon.
+f|D|Make the face you'd make if the braai had no meat. Hold it for five seconds.
+f|D|Silently act out eating a chilli that is far too hot.
+f|D|Go down on one knee and propose to the nearest piece of furniture.
+f|D|Do your best evil villain laugh for ten seconds.
+f|D|Be a tour guide and show everyone around the inside of the fridge.
+f|D|Be a chicken laying an egg. Make all the noises.
+f|D|Do a slow-motion replay of a rugby try, with commentary.
+f|D|Be a car guard guiding a very bad driver into a parking bay.
+f|D|Try very seriously to lick your own elbow.
+f|D|Be a toddler who has just been told "no" to sweets.
+f|D|Pretend you're a statue in a museum. Someone else must describe you like a tour guide. Don't move!
+f|D|Say the alphabet backwards from Z, as fast as you can, with a completely serious face.
+f|D|Introduce yourself to the group as a famous opera singer, then sing your name.
+f|D|Pretend you are stuck in an invisible box. Find a way out.
+f|D|Give a weather report for the inside of this room.
+f|V|a very dramatic soap-opera star;;"Darling… I've seen the electricity bill. We need to talk."
+f|V|an over-excited sports commentator;;"She picks up the teacup… she sips… IT'S HOT! IT'S TOO HOT!"
+f|V|a whispering wildlife presenter;;"And here we see the wild Oupa, in his natural habitat: the recliner."
+f|V|a pirate;;"Arrr! Who stole me last koeksister?"
+f|V|a robot;;"I. Am. Not. Laughing. You. Are. Laughing."
+f|V|a very posh queen;;"One does so enjoy a boerewors roll."
+f|V|a toddler having a tantrum;;"But I wanted the BLUE cup!"
+f|V|a movie-trailer voice;;"In a world… where the Wi-Fi is down… one family… must talk to each other."
+f|V|an opera singer;;"Who left the fridge door open?"
+f|V|a very sleepy person;;"I'm… totally… awake… let's… party…"
+f|V|an auctioneer;;"One rusk, two rusks, three rusks – sold to the lady with the coffee!"
+f|V|a motivational speaker;;"You are not just a person. You are a sandwich of possibilities!"
+f|V|a cowboy;;"This holiday house ain't big enough for the two of us, partner."
+f|V|a ghost;;"Whooooo ate the leftover pudding?"
+f|V|a flight attendant;;"In the event of load shedding, candles will drop from the ceiling."
+f|V|a sports coach at half-time;;"I want to see more passion for the washing up, people!"
+f|T|Six slippery snails slid slowly seaward.
+f|T|Hadeda heads hate heavy hail.
+f|T|Freshly fried flying fish.
+f|T|Biltong boxes bounce best.
+f|T|Koos se koei kou kougom.
+f|T|Vyf vet varkies vreet vars vye.
+f|T|Red lorry, yellow lorry.
+f|T|Peter's padkos packet popped.
+f|T|Sewe sakke sout staan saam.
+f|T|Bertie's brother bought a big blue braai.
+a|J|Marriage is mostly texting each other "are you hungry?" until one of you dies.
+a|J|My wife told me to stop acting like a flamingo. So I put my foot down.
+a|J|I don't drink every day. Some days I sleep.
+a|J|My bank phoned about unusual activity on my account. I'd been saving.
+a|J|Wine is made from grapes, so technically I'm having a fruit salad.
+a|J|The doctor said I should watch my drinking. Now I drink in front of a mirror.
+a|J|I told my husband he was getting fat. He said, "That's a big accusation."
+a|J|Dating after forty is like the padstal at 5 p.m. A bit bruised, but still sweet.
+a|J|I'm not saying my husband is lazy, but he once asked the dog to fetch the remote. The dog said no.
+a|J|Why did the bachelor take a ladder to the party? He heard the drinks were on the house.
+a|J|My ex and I had a lot in common. We were both in love with him.
+a|J|I'm on a whisky diet. I've lost three days already.
+a|J|My doctor told me to cut down on the wine. So now I use smaller pieces of cheese.
+a|D|Do your most seductive walk across the room – then trip on purpose.
+a|D|Do a slow, romantic dance with a cushion for ten seconds.
+a|D|Act out how you behave after three glasses of wine.
+a|D|Act out the morning after a big night out. No words allowed.
+a|D|Whisper the worst pick-up line you can think of to the person on your left.
+a|D|Be a very tipsy uncle giving a toast at a wedding.
+a|D|Show everyone your best "I'm definitely not tipsy" walk in a straight line.
+a|D|Do your best romantic movie kiss – with your own hand.
+a|D|Describe your perfect date. Every sentence must include the word "boerewors".
+a|D|Give a sexy TV-advert voice-over for a packet of frozen peas.
+a|V|a sultry late-night radio DJ;;"This next song goes out to everyone who's had one glass of wine too many."
+a|V|a very posh person;;"I simply cannot drink box wine. Unless it's free."
+a|V|a romance-novel narrator;;"Their eyes met across the braai. The chops were burning. So was their love."
+a|V|a dramatic TV doctor;;"I'm afraid it's serious. You have… a hangover."
+a|V|a breathless love-struck teenager;;"He looked at me. Like, he LOOKED at me. Over the trifle."`).map(l=>{ const [lv,ty,...rest]=l.split('|'); const t=rest.join('|'); return ty==='V'?{lv,ty,voice:t.split(';;')[0],t:t.split(';;')[1]}:{lv,ty,t}; });
+const sfPool=pack=>SF_CARDS.map((c,i)=>i).filter(i=>pack==='adult'||SF_CARDS[i].lv==='f');
+const sfAlive=r=>r.order.filter(p=>(r.s.lives[p]||0)>0);
+const sfHearts=n=>n>0?'❤️'.repeat(n):'💀';
+function sfCardHTML(c){ const [lab,col]=SF_TYPES[c.ty]; return `<div class="sfcard" style="border-color:${col}"><small style="background:${col}">${lab}${c.voice?`: like ${esc(c.voice)}`:''}</small><div>${esc(c.t)}</div></div>`; }
+GAMES.straight={name:'Straight Face',blank:{lives:{},laughed:{},last:{}},icon:'😐',group:'grown',min:2,max:20,
+  blurb:'Take turns reading silly jokes and doing daft things. Laugh and you lose a life!',
+  opts:[{k:'pack',label:'Cards',vals:['adult','family'],labels:['Grown-ups (cheeky)','Family friendly'],def:'adult'},{k:'lives',label:'Lives',vals:[2,3,5],def:3}],
+  rules:['Everyone starts with a few <b>lives</b> ❤️.',
+    'Players take turns as the <b>reader</b>. Tap <b>Show my card</b> on your phone. It shows a joke to read with a straight face, something to do, a line to read in a funny voice, or a tongue twister.',
+    'Do it as well (and as seriously) as you can. Everybody else must keep a <b>straight face</b>!',
+    'Anyone who laughs, giggles or even smirks loses a life. The reader taps their names on their phone (or the tablet does). Honest players can tap <b>I laughed</b> themselves. 😂',
+    'The reader gets <b>1 point</b> for every person they cracked up. If the reader laughs at their own card, <b>they</b> lose a life instead.',
+    'Players with no lives left are out of the laughing, but still take turns reading – so they can try to knock out the others!',
+    'The last person with a life left wins. Pick <b>Family friendly</b> cards when the kids are playing.'],
+  init(r){ const s=r.s; s.pack=opt(r,'pack'); s.lives={}; r.order.forEach(p=>s.lives[p]=opt(r,'lives'));
+    s.deck=shuffle(sfPool(s.pack)); s.dp=0; s.cur=r.order[rint(r.order.length)]; s.phase='ready'; s.laughed={}; s.last={};
+    say(r,`Straight Face! No laughing allowed. ${nameOf(r,s.cur)} goes first.`); },
+  act(r,pid,a,now){
+    const s=r.s, boss=pid===TABLE||pid===s.cur;
+    switch(a.type){
+      case 'draw': case 'newCard':
+        if(a.type==='draw'&&s.phase!=='ready') fail('Already showing'); if(a.type==='newCard'&&s.phase!=='show') fail('Not now'); if(!boss) fail(`It's ${nameOf(r,s.cur)}'s turn`);
+        if(s.dp>=s.deck.length){ s.deck=shuffle(sfPool(s.pack)); s.dp=0; } s.card=s.deck[s.dp++]; s.phase='show'; s.laughed={}; return;
+      case 'laugh':{ if(s.phase!=='show') fail('Not now'); const p=a.p||pid; if(p===TABLE) fail('Who?');
+        if(!boss&&p!==pid) fail('Only the reader can mark others'); if(!(s.lives[p]>0)) fail("They're already out");
+        if(s.laughed[p]) delete s.laughed[p]; else s.laughed[p]=true; return; }
+      case 'done':{ if(s.phase!=='show') fail('Not now'); if(!boss) fail('The reader finishes the turn');
+        const who=Object.keys(s.laughed).filter(p=>s.lives[p]>0), before=sfAlive(r), selfL=who.includes(s.cur), others=who.filter(p=>p!==s.cur);
+        who.forEach(p=>s.lives[p]--); if(!selfL) award(r,s.cur,others.length);
+        s.last={p:s.cur,card:s.card,who,self:selfL?1:0};
+        const msg=!who.length?`Nobody cracked for ${nameOf(r,s.cur)}!`:selfL&&!others.length?`${nameOf(r,s.cur)} cracked up at their own card!`:`${others.map(p=>nameOf(r,p)).join(', ')} laughed${selfL?`, and so did ${nameOf(r,s.cur)}`:''}!`;
+        addLog(r,msg); const alive=sfAlive(r), out=before.filter(p=>!(s.lives[p]>0));
+        if(alive.length<=1){ const w=alive.length?alive:before; finish(r,w,`🏆 ${w.map(p=>nameOf(r,p)).join(' & ')} kept the straightest face!`); say(r,r.s.winMsg.replace('🏆','')); return; }
+        s.cur=nextIn(r.order,s.cur)||r.order[0]; s.phase='ready'; s.laughed={};
+        say(r,`${msg}${out.length?` ${out.map(p=>nameOf(r,p)).join(' and ')} ${out.length>1?'are':'is'} out!`:''} ${nameOf(r,s.cur)}, you're the reader.`); return; }
+      case 'skipPlayer': if(s.phase!=='ready') fail('Only before the card is shown'); s.cur=nextIn(r.order,s.cur)||r.order[0]; return;
+    }
+    fail('Unknown move');
+  },
+  turn(r){ return [r.s.cur]; },
+  chip(r,p){ const s=r.s; return `${sfHearts(s.lives[p]||0)} · ${scoreOf(r,p)} 😂${p===s.cur&&r.status==='playing'?' · 🎤':''}`; },
+  table(r){
+    const s=r.s, who=esc(nameOf(r,s.cur)), L=s.last||{};
+    const last=L.p&&L.card!=null?`<div class="panel" style="max-width:700px;margin:0 auto;width:100%"><div class="muted">Last card (${esc(nameOf(r,L.p))}):</div>${sfCardHTML(SF_CARDS[L.card])}<div class="center">${L.who&&L.who.length?`😂 ${L.who.map(p=>esc(nameOf(r,p))).join(', ')}`:'😐 Nobody laughed'}</div></div>`:'';
+    const board=`<div class="sfgrid">${r.order.map(p=>`<button class="sfp ${s.laughed[p]?'on':''} ${(s.lives[p]||0)>0?'':'out'}" data-act="g" data-a="laugh" data-p="${p}" ${s.phase==='show'&&(s.lives[p]||0)>0?'':'disabled'}><b>${esc(nameOf(r,p))}</b><span>${sfHearts(s.lives[p]||0)}</span>${s.laughed[p]?'<span>😂 laughed!</span>':''}</button>`).join('')}</div>`;
+    if(r.status==='over') return board+last;
+    if(s.phase==='ready') return `<div class="turnbar">🎤 ${who} is the reader<small>Everybody else: keep a straight face!</small></div><div class="row"><button class="huge" style="max-width:420px" data-act="g" data-a="draw">🃏 Show ${who}'s card</button><button class="ghost" data-act="g" data-a="skipPlayer">Skip ${who}</button></div>${board}${last}`;
+    return `<div class="turnbar">🎤 ${who} is performing… 😐 DON'T LAUGH!<small>Tap anyone who laughed, then Done</small></div>${board}<div class="row"><button class="huge" style="max-width:360px" data-act="g" data-a="done">Done ▶</button><button class="ghost" data-act="g" data-a="newCard">New card</button></div>`;
+  },
+  phone(r){
+    const s=r.s, mine=pid===s.cur, alive=(s.lives[pid]||0)>0;
+    const head=`<div class="center" style="font-size:26px">${sfHearts(s.lives[pid]||0)}</div>`;
+    if(r.status==='over') return leaderboard(r,r.order,p=>`${sfHearts(s.lives[p]||0)} ${scoreOf(r,p)}😂`);
+    if(s.phase==='ready') return mine?statusHTML(true,"🎤 You're the reader!",'Make sure everyone is watching, then tap the button. Keep a straight face yourself!')+`<button class="huge" data-act="g" data-a="draw">🃏 Show my card</button>`+head
+      :head+statusHTML(false,`🎤 ${esc(nameOf(r,s.cur))} is about to read`,alive?'Brace yourself. No laughing!':"You're out – but you can still laugh as much as you like 😄");
+    if(mine) return sfCardHTML(SF_CARDS[s.card])+`<p class="center muted">Who laughed? Tap their names:</p>
+      <div class="sfgrid">${r.order.filter(p=>(s.lives[p]||0)>0).map(p=>`<button class="sfp ${s.laughed[p]?'on':''}" data-act="g" data-a="laugh" data-p="${p}"><b>${p===pid?'Me 🙈':esc(nameOf(r,p))}</b>${s.laughed[p]?'<span>😂</span>':''}</button>`).join('')}</div>
+      <button class="big" data-act="g" data-a="done">Done ▶</button><button class="ghost" data-act="g" data-a="newCard">Skip this card</button>`;
+    return head+statusHTML(false,`🎤 ${esc(nameOf(r,s.cur))} is performing`,alive?'😐 Straight face! If you crack, be honest…':"You're out – laugh away!")+(alive?`<button class="huge ${s.laughed[pid]?'red':'ghost'}" data-act="g" data-a="laugh">${s.laughed[pid]?'😂 I laughed (tap to undo)':'😂 I laughed'}</button>`:'');
+  }
+};
+
+/* ---------- Everyday Smarts & Road Trip SA (Trivia engine with their own question sets) ---------- */
+TRIVIA_CATS.EV='💡 Everyday smarts'; TRIVIA_CATS.RT='🚗 Road trip SA';
+const qParse=txt=>lines(txt).map(l=>{ const [c,t,...o]=l.split('|'); return {c,t,o}; });
+const EVERYDAY=qParse(`EV|How many teaspoons make one tablespoon?|3|2|4|5
+EV|A pan of oil catches fire on the stove. What should you do?|Turn off the heat and cover it with a lid or damp cloth|Throw water on it|Carry it outside quickly|Fan the flames
+EV|Which way do you usually turn a screw to loosen it?|Anticlockwise|Clockwise|Push it in first|It depends on the screw's colour
+EV|Which number can you dial for emergencies from any cellphone in South Africa?|112|911|999|111
+EV|What is the SAPS police emergency number?|10111|10177|1022|911
+EV|Which number calls an ambulance from a landline in South Africa?|10177|10111|1010|999
+EV|For how long should you wash your hands to get rid of most germs?|At least 20 seconds|About 3 seconds|Two full minutes|Until your fingers go wrinkly
+EV|What does "RSVP" on an invitation ask you to do?|Reply to say whether you're coming|Bring a present|Wear smart clothes|Arrive early
+EV|An oven at 180 °C is roughly how hot in Fahrenheit?|350 °F|180 °F|250 °F|450 °F
+EV|What is normal human body temperature?|About 37 °C|About 32 °C|About 40 °C|About 35 °C
+EV|Roughly how long should you boil an egg to get a hard yolk?|About 10 minutes|About 2 minutes|About 30 minutes|About 45 seconds
+EV|What do you call the extra money you pay a bank when you borrow from it?|Interest|A dividend|A rebate|A deposit
+EV|What is 15% of R200?|R30|R15|R20|R25
+EV|How many grams are in a kilogram?|1 000|100|10|10 000
+EV|Which deadly gas from a running car can build up in a closed garage?|Carbon monoxide|Oxygen|Helium|Neon
+EV|In South Africa, a traffic light (robot) that isn't working should be treated as…|A four-way stop|A green light|A red light for an hour|A yield sign for taxis only
+EV|A red oil-can light comes on in your car's dashboard. What does it warn you about?|Low oil pressure|Low petrol|A door is open|Your seatbelt is off
+EV|How much sleep do most adults need a night?|7–9 hours|4–5 hours|10–12 hours|2–3 hours
+EV|Someone is choking and can't talk or breathe. What should you do?|Give abdominal thrusts (the Heimlich manoeuvre)|Give them a glass of water|Lie them flat on their back|Tell them to hold their breath
+EV|What does "SPF" on sunscreen stand for?|Sun protection factor|Skin pigment formula|Sun-proof filter|Solar power factor
+EV|Which household product must never be mixed with bleach?|Ammonia|Cold water|Table salt|Baking paper
+EV|How often should you replace your toothbrush?|About every 3 months|Every week|Every 5 years|Only when it falls apart
+EV|How can you quickly test if an egg is still fresh?|A fresh egg sinks in a bowl of water|A fresh egg floats in water|A fresh egg rattles when shaken|A fresh egg smells of roses
+EV|How many days does a leap year have?|366|365|364|367
+EV|What does "a.m." stand for?|Ante meridiem (before midday)|After midnight|Around morning|After meridian
+EV|Which fraction is the same as 0.75?|3/4|1/4|7/5|2/3
+EV|Parking downhill next to a kerb, which way should your front wheels point?|Towards the kerb|Away from the kerb|Straight ahead|It doesn't matter
+EV|In a modern South African plug, which colour is the earth wire?|Green and yellow|Brown|Blue|Red
+EV|How long can cooked leftovers usually be kept in the fridge?|About 3–4 days|About 3 weeks|About 3 months|About 3 hours
+EV|Roughly how much of the human body is water?|About 60%|About 10%|About 90%|About 30%
+EV|What does "best before" on food mean?|It's at its best before then, but may still be fine after|You must throw it away that day|It was made on that day|It becomes poisonous after that day
+EV|What is the best first aid for a small burn?|Cool running water for 10–20 minutes|Rub butter on it|Hold ice on it for an hour|Toothpaste
+EV|How many sides does a hexagon have?|6|5|7|8
+EV|What does VAT stand for?|Value-added tax|Very annoying tax|Variable account total|Vehicle and transport tax
+EV|If a recipe needs 250 ml of milk and you double it, how much milk do you need?|500 ml|250 ml|750 ml|1 litre
+EV|Jump-starting a car: which clamp goes on first?|Red (positive) on the flat battery|Black on the good battery|Black on the flat battery|It doesn't matter
+EV|What's the safest way to lift something heavy?|Bend your knees and keep your back straight|Bend your back and keep your legs straight|Twist while you lift|Lift it with your arms stretched out
+EV|What does a smoke alarm's regular little "chirp" usually mean?|The battery is low|There is smoke|It's working perfectly|It needs cleaning with water
+EV|In which direction does the sun rise?|East|West|North|South
+EV|In South Africa, which way should your main windows face for the most winter sun?|North|South|East|West
+EV|What is the main ingredient of guacamole?|Avocado|Cucumber|Green pepper|Peas
+EV|How many seconds are there in an hour?|3 600|360|6 000|1 000
+EV|What does "al dente" pasta feel like?|Tender but still firm to the bite|Very soft and mushy|Crunchy and raw|Sticky
+EV|How many weeks are there in a year?|52|48|50|56
+EV|On which date is Heritage Day (Braai Day) in South Africa?|24 September|16 June|27 April|16 December
+EV|Which month has the fewest days?|February|April|June|November
+EV|After pulling out a bee sting, what helps most?|A cold compress|Hot water|Mustard|Rubbing sand on it
+EV|Your car starts skidding on a wet road. What should you do?|Ease off the accelerator and steer where you want to go|Slam on the brakes|Yank the steering wheel the other way|Speed up
+EV|How much is one metric cup in a recipe?|250 ml|100 ml|500 ml|200 ml
+EV|How many is a "baker's dozen"?|13|12|14|24
+EV|What's the safest way to defrost meat?|In the fridge|On the counter all day|In the sun|In hot water for hours
+EV|What is the VAT rate in South Africa?|15%|14%|10%|20%
+EV|How many millilitres are in a litre?|1 000|100|500|10 000
+EV|Which coin is worth the most in South Africa?|R5|R2|R1|50c
+EV|What should you do first if you smell gas in the house?|Open windows and don't switch anything on or off|Light a candle to see better|Switch on all the lights|Close all the windows
+EV|Which way does a standard tap turn to open?|Anticlockwise|Clockwise|Push it down|Pull it out
+EV|How many minutes is a quarter of an hour?|15|25|10|20
+EV|What does a yellow line along the left edge of a South African road mark?|The edge of the road – the shoulder isn't a normal driving lane|A bus lane|A parking area|A cycle lane
+EV|What do you need to make a cup of rooibos?|Boiling water and a rooibos tea bag|Cold milk and coffee|Hot water and cocoa|Orange juice and sugar`);
+const ROADTRIP=qParse(`RT|Which town is known as the ostrich capital of the world?|Oudtshoorn|Beaufort West|Graaff-Reinet|Kimberley
+RT|Which city is famous for the Big Hole, a huge hand-dug diamond mine?|Kimberley|Cullinan|Barberton|Pilgrim's Rest
+RT|Chapman's Peak Drive runs between Hout Bay and…|Noordhoek|Simon's Town|Camps Bay|Muizenberg
+RT|Where can you see the penguins of Boulders Beach?|Simon's Town|Hermanus|Plettenberg Bay|Port Nolloth
+RT|Which town is famous for whale-watching right from the cliffs?|Hermanus|Bethlehem|Upington|Bela-Bela
+RT|Which national road is the long one from Cape Town to Johannesburg?|N1|N2|N3|N7
+RT|The N3 links Johannesburg with which city?|Durban|Cape Town|Bloemfontein|Polokwane
+RT|Which mountains does the famous Sani Pass climb?|The Drakensberg|The Cederberg|The Swartberg|The Outeniqua Mountains
+RT|Which national road runs along the Garden Route?|N2|N1|N4|N7
+RT|Which Free State town holds a famous Cherry Festival?|Ficksburg|Ceres|Clarens|Tulbagh
+RT|Bourke's Luck Potholes are in which canyon?|Blyde River Canyon|Fish River Canyon|Oribi Gorge|Storms River Gorge
+RT|The Augrabies Falls are on which river?|Orange River|Vaal River|Limpopo River|Tugela River
+RT|Which Karoo town has the Valley of Desolation right next to it?|Graaff-Reinet|Prince Albert|Sutherland|Calvinia
+RT|Where will you find the giant SALT telescope and the darkest night skies?|Sutherland|Calitzdorp|Upington|Hanover
+RT|In which city are the Union Buildings?|Pretoria|Cape Town|Johannesburg|Bloemfontein
+RT|What was Gqeberha called before?|Port Elizabeth|East London|Port Alfred|Port Nolloth
+RT|The Storms River Mouth suspension bridge is in which part of the Garden Route National Park?|Tsitsikamma|Addo|Golden Gate|Karoo National Park
+RT|Which national park near Gqeberha is famous for its elephants?|Addo|Golden Gate|Mountain Zebra|Augrabies
+RT|Golden Gate Highlands National Park is near which arty little town?|Clarens|Parys|Dullstroom|Greyton
+RT|Which Mpumalanga town is famous for trout fishing and chilly weather?|Dullstroom|Hazyview|Graskop|Barberton
+RT|Which Garden Route town is known for "The Heads"?|Knysna|George|Mossel Bay|Wilderness
+RT|Which Eastern Cape town has the "Big Pineapple"?|Bathurst|Tzaneen|Hluhluwe|Port Alfred
+RT|In which province is Mapungubwe, the World Heritage site?|Limpopo|Northern Cape|North West|KwaZulu-Natal
+RT|Which mountain pass links Oudtshoorn and Prince Albert?|Swartberg Pass|Sani Pass|Van Reenen's Pass|Long Tom Pass
+RT|Van Reenen's Pass is on which highway?|N3|N1|N2|N4
+RT|Which Route 62 town is known for its hot springs?|Montagu|Ceres|Langebaan|Darling
+RT|Which West Coast lagoon town is a favourite for kitesurfing?|Langebaan|Knysna|St Lucia|Kleinmond
+RT|What is Namaqualand famous for in early spring?|Carpets of wild flowers|Snow|Whale sharks|Cherry blossoms
+RT|Which KwaZulu-Natal estuary town has hippos wandering its streets at night?|St Lucia|Umhlanga|Margate|Ballito
+RT|Which city is called the "City of Gold" (eGoli)?|Johannesburg|Kimberley|Pretoria|Pilgrim's Rest
+RT|Which city is called the "Jacaranda City"?|Pretoria|Bloemfontein|Polokwane|Mahikeng
+RT|Which city is nicknamed "the Mother City"?|Cape Town|Durban|Pretoria|Stellenbosch
+RT|Which city is known as the "City of Roses"?|Bloemfontein|George|Stellenbosch|Pietermaritzburg
+RT|Pilgrim's Rest was built during which kind of rush?|A gold rush|A diamond rush|A copper rush|A wool boom
+RT|Which national road goes from Pretoria to the Zimbabwe border at Beitbridge?|N1|N4|N3|N12
+RT|The Bloukrans Bridge bungee jump is next to which road?|N2|N1|N7|R62
+RT|Which Northern Cape town on the Orange River is famous for its scorching summers?|Upington|Springbok|Colesberg|De Aar
+RT|The town of Springbok is the main town of which flower region?|Namaqualand|The Overberg|The Boland|The Lowveld
+RT|Which famous waterfall can you see near Howick in KwaZulu-Natal?|Howick Falls|Lisbon Falls|Mac-Mac Falls|Augrabies Falls
+RT|Which is South Africa's largest city by population?|Johannesburg|Cape Town|Durban|Pretoria
+RT|Which town is home to the Cango Caves?|Oudtshoorn|Knysna|Robertson|Montagu
+RT|Which Free State town on the Vaal River is popular for river rafting?|Parys|Kroonstad|Welkom|Sasolburg
+RT|Which coastal city is home to uShaka Marine World?|Durban|Gqeberha|Cape Town|East London
+RT|Which town is the "gateway" to the Cederberg and famous for rooibos?|Clanwilliam|Vredendal|Piketberg|Citrusdal
+RT|Muizenberg's famous surfing beach lies on which bay?|False Bay|Table Bay|Algoa Bay|Walker Bay`);
+function tvFrom(list,n){ return shuffle([...list]).slice(0,n).map(q=>{ const idx=shuffle([0,1,2,3]); return {c:q.c,t:q.t,o:idx.map(i=>q.o[i]),a:idx.indexOf(0)}; }); }
+GAMES.know={...GAMES.trivia,name:'Everyday Smarts',icon:'💡',
+  blurb:'A quiz about things you really ought to know – from the kitchen to the car to first aid.',
+  opts:[{k:'count',label:'How many',vals:[10,15,20],def:15},{k:'secs',label:'Seconds',vals:[15,20,30],def:20}],
+  rules:['A quiz about everyday things grown-ups are supposed to know: cooking, money, cars, first aid, around the house and life in South Africa.',
+    'The tablet shows and reads out each question with four answers, A to D.',
+    'Tap your answer on your phone before the time runs out. No changing your mind!',
+    'A right answer scores <b>100 points plus up to 50 bonus</b> for being quick.',
+    'Highest score after the last question wins – and whoever comes last does the dishes. 😉'],
+  init(r,now){ const s=r.s; s.secs=opt(r,'secs'); s.qs=tvFrom(EVERYDAY,opt(r,'count')); s.qi=0; tvStartQ(r,now); }};
+GAMES.roadtrip={...GAMES.trivia,name:'Road Trip SA',icon:'🚗',
+  blurb:'How well do you know South Africa\'s towns, roads, passes and parks? Pack the padkos!',
+  opts:[{k:'count',label:'How many',vals:[10,15,20],def:15},{k:'secs',label:'Seconds',vals:[15,20,30],def:20}],
+  rules:['A quiz all about travelling around South Africa: towns, highways, mountain passes, beaches and parks.',
+    'The tablet shows and reads out each question with four answers, A to D.',
+    'Tap your answer on your phone before the time runs out.',
+    'A right answer scores <b>100 points plus up to 50 bonus</b> for being quick.',
+    'Highest score at the last stop wins – and gets to choose the music for the next road trip.'],
+  init(r,now){ const s=r.s; s.secs=opt(r,'secs'); s.qs=tvFrom(ROADTRIP,opt(r,'count')); s.qi=0; tvStartQ(r,now); }};
 /* ======================= Midnight Wolves (hidden roles) ======================= */
 const WROLES={wolf:{n:'Wolf',ico:'🐺',c:'#e0443a',d:'Each night, choose someone for the wolves to take. By day, blend in and don\'t get caught!'},
   seer:{n:'Seer',ico:'🔮',c:'#a052e0',d:'Each night, choose one person and learn whether they are a wolf. Use it wisely – without giving yourself away.'},
