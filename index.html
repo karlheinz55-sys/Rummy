@@ -447,6 +447,7 @@ function deal(r){
   r.turn=(r.round-1)%n; r.phase='draw'; r.took=null; r.mustUse=null; r.tookDiscard=false;
   r.status='playing'; r.lastRound=null; r.log=[]; r.sel={}; r.stage={}; r.opened={}; r.melded={}; r.suit=null; r.books={}; r.asked=null;
   r.phase=startPhase(r);
+  r.fishMem={}; r.fishLast={};
   if(g.fish){ r.stock.push(...r.discard); shuffle(r.stock); r.discard=[]; r.order.forEach(p=>fishBooks(r,p)); }
   addLog(r,`Round ${r.round} dealt${g.contract?' – contract: '+contractOf(r).label:''}. ${nameOf(r,r.order[r.turn])} goes first.`);
 }
@@ -502,7 +503,7 @@ function nextTurn(r){ r.turn=(r.turn+1)%r.order.length; r.phase=startPhase(r); r
 function fishBooks(r,p){
   const h=r.hands[p], cnt={};
   h.forEach(c=>cnt[rankOf(c)]=(cnt[rankOf(c)]||0)+1);
-  Object.entries(cnt).forEach(([rk,n])=>{ if(n===4){ r.hands[p]=r.hands[p].filter(c=>rankOf(c)!==rk); r.books[p]=[...(r.books[p]||[]),rk]; addLog(r,`📚 ${nameOf(r,p)} completed a book of ${rk}s!`); } });
+  Object.entries(cnt).forEach(([rk,n])=>{ if(n===4){ r.hands[p]=r.hands[p].filter(c=>rankOf(c)!==rk); r.books[p]=[...(r.books[p]||[]),rk]; Object.values(r.fishMem||{}).forEach(m=>delete m[rk]); addLog(r,`📚 ${nameOf(r,p)} completed a book of ${rk}s!`); } });
 }
 function fishTotal(r){ return r.order.reduce((s,p)=>s+(r.books[p]||[]).length,0); }
 function endFish(r){
@@ -532,6 +533,19 @@ function apply(r,pid,a){
     case 'leave':
       if(r.status!=='lobby') throw new Error("You can't leave mid-game");
       delete r.players[pid]; r.order=r.order.filter(p=>p!==pid); return r;
+    case 'addBot':{
+      if(r.status!=='lobby') throw new Error('Add computer players in the lobby');
+      if(r.order.length>=6) throw new Error('Table is full (6 players max)');
+      const used=r.order.map(p=>nameOf(r,p)), nm=BOT_NAMES.find(n=>!used.includes('🤖 '+n))||'Bot';
+      const id='bot_'+Math.random().toString(36).slice(2,8);
+      r.players[id]={name:'🤖 '+nm,score:0,bot:BOT_LEVELS[a.level]?a.level:'medium'}; r.order.push(id); return r;
+    }
+    case 'botLevel':{
+      if(r.status!=='lobby') throw new Error('Change difficulty in the lobby');
+      if(!isBot(r,a.pid)) throw new Error('Not a computer player');
+      const ks=Object.keys(BOT_LEVELS); r.players[a.pid].bot=ks[(ks.indexOf(r.players[a.pid].bot)+1)%ks.length]; return r;
+    }
+    case 'bot': return botTurn(r);
     case 'kick':
       if(r.status!=='lobby') throw new Error('Only in the lobby');
       delete r.players[a.pid]; r.order=r.order.filter(p=>p!==a.pid); return r;
@@ -603,6 +617,8 @@ function apply(r,pid,a){
       if(a.target===pid||!r.players[a.target]) throw new Error('Tap another player to ask');
       const rk=rankOf(sel[0]), got=r.hands[a.target].filter(c=>rankOf(c)===rk);
       r.sel[pid]=[];
+      r.fishMem=r.fishMem||{}; (r.fishMem[pid]=r.fishMem[pid]||{})[rk]=1;
+      if(r.fishMem[a.target]) delete r.fishMem[a.target][rk];
       if(got.length){
         r.hands[a.target]=r.hands[a.target].filter(c=>rankOf(c)!==rk); hand.push(...got);
         addLog(r,`${me} asked ${nameOf(r,a.target)} for ${rk}s and got ${got.length}! Go again.`);
@@ -612,6 +628,7 @@ function apply(r,pid,a){
         return r;
       }
       addLog(r,`${me} asked ${nameOf(r,a.target)} for ${rk}s – 🐟 Go fish!`);
+      r.fishLast=r.fishLast||{}; r.fishLast[pid]=rk;
       if(!r.stock.length){ fishNext(r); return r; }
       r.phase='fish'; r.asked=rk; return r;
     }
@@ -732,6 +749,240 @@ function apply(r,pid,a){
   }
   throw new Error('Unknown move');
 }
+
+// ---- Computer players ----  r.players[id].bot = 'easy' | 'medium' | 'hard'
+const botStats={safe:0};
+const BOT_NAMES=['Ruby','Max','Zola','Kiki','Bongi','Pip'];
+const BOT_LEVELS={easy:'Easy',medium:'Medium',hard:'Hard'};
+const isBot=(r,p)=>!!(r.players[p]&&r.players[p].bot);
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+const chance=x=>Math.random()<x;
+const argBest=(a,f)=>{ let b=null,bs=-Infinity; for(const x of a){ const s=f(x); if(s>bs){bs=s;b=x;} } return b; };
+
+// every set/run that can be made from a hand (one or two jokers at most per meld)
+function meldCands(hand,rules){
+  const jk=hand.filter(isJoker), nat=hand.filter(c=>!isJoker(c)), out=[], seen=new Set();
+  const add=cs=>{
+    if(cs.length<3) return; const k=[...cs].sort().join(','); if(seen.has(k)) return; seen.add(k);
+    const set=classify(cs,rules,'set'), run=classify(cs,rules,'run');
+    if(set||run) out.push({cards:cs,set:!!set,run:!!run,fit:set||run});
+  };
+  const byR={}; nat.forEach(c=>(byR[rankOf(c)]=byR[rankOf(c)]||[]).push(c));
+  for(const g of Object.values(byR)){
+    let u=g; if(!rules.dupSuits){ const m={}; g.forEach(c=>{ if(!m[suitOf(c)]) m[suitOf(c)]=c; }); u=Object.values(m); }
+    u=u.slice(0,6);
+    const maxK=rules.dupSuits?u.length:Math.min(u.length,4);
+    for(let k=2;k<=maxK;k++) for(const cb of combos(u,k)){
+      add(cb);
+      for(let j=1;j<=Math.min(jk.length,2,k);j++) if(rules.dupSuits||k+j<=4) add([...cb,...jk.slice(0,j)]);
+    }
+  }
+  const minRun=rules.minRun||3;
+  for(const s of SUITS) for(const layer of [0,1]){   // layer 1 prefers second copies (2-deck games)
+    const at={}, mine=nat.filter(c=>suitOf(c)===s);
+    (layer?[...mine].reverse():mine).forEach(c=>{ const v=val(c); if(!at[v]) at[v]=c; if(v===1&&!at[14]) at[14]=c; });
+    if(layer&&mine.length===new Set(mine.map(rankOf)).size) continue;
+    for(let lo=1;lo<=14;lo++) for(let hi=lo+minRun-1;hi<=14&&hi-lo<13;hi++){
+      const cs=[]; for(let v=lo;v<=hi;v++) if(at[v]) cs.push(at[v]);
+      if(new Set(cs).size!==cs.length) continue;
+      const gaps=(hi-lo+1)-cs.length;
+      if(gaps>Math.min(jk.length,2)||cs.length<2||cs.length<=gaps) continue;
+      add([...cs,...jk.slice(0,gaps)]);
+    }
+  }
+  return out.sort((a,b)=>b.cards.length-a.cards.length);
+}
+// best non-overlapping choice of melds; ok() filters, maxN caps how many
+function bestCombo(cands,score,ok=()=>true,maxN=99,limit=20000){
+  let best=null,bestS=-Infinity,n=0; const used=new Set(), chosen=[];
+  (function rec(i){
+    if(++n>limit) return;
+    if(chosen.length&&ok(chosen)){ const s=score(chosen); if(s>bestS){bestS=s;best=[...chosen];} }
+    if(chosen.length>=maxN) return;
+    for(let k=i;k<cands.length;k++){
+      const c=cands[k]; if(c.cards.some(x=>used.has(x))) continue;
+      c.cards.forEach(x=>used.add(x)); chosen.push(c); rec(k+1); chosen.pop(); c.cards.forEach(x=>used.delete(x));
+    }
+  })(0);
+  return best;
+}
+const cardsScore=game=>ms=>ms.reduce((s,m)=>s+m.cards.reduce((t,c)=>t+handPts(c,game)+2,0),0);
+function botOpening(r,hand){ // Kalooki: melds worth the opening points
+  const g=G(r), need=+r.opts.open||40;
+  const pts=ms=>ms.reduce((s,m)=>s+m.fit.reps.reduce((t,v)=>t+meldPts(v,'kalooki'),0),0);
+  const b=bestCombo(meldCands(hand,g),pts);
+  return b&&pts(b)>=need?b:null;
+}
+function botContract(r,hand){
+  const g=G(r), ct=contractOf(r), N=ct.s+ct.r;
+  const ok=ms=>{ if(ms.length!==N) return false;
+    const sOnly=ms.filter(m=>m.set&&!m.run).length, rOnly=ms.filter(m=>m.run&&!m.set).length, both=ms.length-sOnly-rOnly;
+    return sOnly<=ct.s&&rOnly<=ct.r&&sOnly+rOnly+both===N; };
+  return bestCombo(meldCands(hand,g),cardsScore(r.game),ok,N);
+}
+const fitsTable=(r,c)=>r.melds.findIndex(m=>classify([...m.cards,c],G(r),m.type));
+function keepVal(c,hand,g,ct){
+  if(isJoker(c)) return 999;
+  const ws=ct?(ct.s?(ct.s>=ct.r?1:.5):0):1, wr=ct?(ct.r?1:0):1;   // contract: value what the contract needs
+  let k=0, same=0; const v=val(c), s=suitOf(c);
+  for(const o of hand){
+    if(o===c||isJoker(o)) continue;
+    if(rankOf(o)===rankOf(c)&&(g.dupSuits||suitOf(o)!==s)&&same++<2) k+=3*ws;
+    if(suitOf(o)===s){ const w=val(o), d=Math.min(Math.abs(w-v),v===1?Math.abs(w-14):99,w===1?Math.abs(14-v):99); if(d===1) k+=3*wr; else if(d===2) k+=1.5*wr; else if(d===3&&ct) k+=.5*wr; else if(d===0&&ct) k-=1; }
+  }
+  return k;
+}
+function botWants(r,p,c){
+  const g=G(r), hand=r.hands[p], opened=!(g.open||g.contract)||r.opened[p], h=[...hand,c];
+  if(g.open&&!opened){ const o=botOpening(r,h); return !!o&&o.some(m=>m.cards.includes(c)); }
+  if(g.contract&&!opened){ const o=botContract(r,h); return isJoker(c)||(!!o&&o.some(m=>m.cards.includes(c)))||keepVal(c,h,g,contractOf(r))>=6; }
+  if(fitsTable(r,c)>=0) return true;
+  if(g.contract) return false;
+  return isJoker(c)||meldCands(h,g).some(m=>m.cards.includes(c));
+}
+function botDiscard(r,p,lvl){
+  const g=G(r), hand=r.hands[p];
+  let ok=hand.filter(c=>!(c===r.took&&hand.length>1)&&c!==r.mustUse);
+  const nj=ok.filter(c=>!isJoker(c)); if(nj.length) ok=nj;
+  if(lvl==='easy'&&chance(.5)) return rnd(ok);
+  if(lvl==='medium'&&chance(.15)) return rnd(ok);
+  const ct=g.contract&&!r.opened[p]?contractOf(r):null;
+  return argBest(ok,c=>-(keepVal(c,hand,g,ct)*10+(lvl==='hard'&&r.melds.length&&fitsTable(r,c)>=0?40:0))+handPts(c,r.game)+Math.random()*.1);
+}
+function botRummy(r,p,lvl){
+  const g=G(r), hand=r.hands[p], top=r.discard[r.discard.length-1];
+  const needOpen=(g.open||g.contract)&&!r.opened[p];
+  if(r.phase==='draw'){
+    if(lvl==='hard'&&g.deep){
+      for(let i=r.discard.length-2;i>=Math.max(0,r.discard.length-8);i--){
+        const h=[...hand,...r.discard.slice(i)];
+        if(meldCands(h,g).some(m=>m.cards.includes(r.discard[i]))) return {a:{type:'drawDiscard',index:i}};
+      }
+    }
+    if(top&&(lvl==='hard'||chance(lvl==='easy'?.4:.8))&&botWants(r,p,top)) return {a:{type:'drawDiscard'}};
+    if(!r.stock.length&&r.discard.length<=1&&top&&r.game!=='r500') return {a:{type:'drawDiscard'}};
+    return {a:{type:'drawStock'}};
+  }
+  // play phase: one move per step – open, lay a meld, lay off, then discard
+  if(needOpen){
+    const o=g.contract?botContract(r,hand):botOpening(r,hand);
+    if(o) return {a:{type:'lay'},stage:o.map(m=>m.cards),sel:[]};
+  } else {
+    if(r.mustUse&&hand.includes(r.mustUse)){
+      const i=fitsTable(r,r.mustUse); if(i>=0) return {a:{type:'layoff',meld:i},sel:[r.mustUse]};
+      const m=meldCands(hand,g).find(m=>m.cards.includes(r.mustUse));
+      if(m) return {a:{type:'lay'},sel:m.cards};
+    }
+    if(!g.contract&&!(lvl==='easy'&&chance(.3))){
+      const b=bestCombo(meldCands(hand,g),cardsScore(r.game));
+      if(b) return {a:{type:'lay'},sel:b[0].cards};
+    }
+    if(!(lvl==='easy'&&chance(.5))){
+      const real=hand.filter(c=>!isJoker(c));
+      for(const c of (real.length?real:hand)){ const i=fitsTable(r,c); if(i>=0) return {a:{type:'layoff',meld:i},sel:[c]}; }
+    }
+  }
+  return {a:{type:'discard'},sel:[botDiscard(r,p,lvl)]};
+}
+function botGin(r,p,lvl){
+  const hand=r.hands[p], top=r.discard[r.discard.length-1];
+  if(r.phase==='draw'){
+    if(top&&(lvl!=='easy'||chance(.4))){
+      const now=bestMelds(hand).pts, h=[...hand,top];
+      const after=Math.min(...hand.map(c=>bestMelds(h.filter(x=>x!==c)).pts));
+      if(after<now-(lvl==='hard'?0:1)) return {a:{type:'drawDiscard'}};
+    }
+    return {a:{type:'drawStock'}};
+  }
+  const opts=hand.filter(c=>!(c===r.took&&hand.length>1)).map(c=>({c,pts:bestMelds(hand.filter(x=>x!==c)).pts}));
+  opts.sort((a,b)=>a.pts-b.pts||handPts(b.c,'gin')-handPts(a.c,'gin'));
+  const best=opts[0];
+  if(best.pts<=(lvl==='easy'?5:10)) return {a:{type:'knock'},sel:[best.c]};
+  return {a:{type:'discard'},sel:[(lvl==='easy'&&chance(.5))||(lvl==='medium'&&chance(.2))?rnd(opts.slice(0,3)).c:best.c]};
+}
+function botEights(r,p,lvl){
+  const hand=r.hands[p], cnt={};
+  hand.forEach(c=>{ if(rankOf(c)!=='8') cnt[suitOf(c)]=(cnt[suitOf(c)]||0)+1; });
+  if(r.phase==='suit') return {a:{type:'suit',suit:lvl==='easy'?rnd(SUITS):argBest(SUITS,s=>(cnt[s]||0)+Math.random()*.1)}};
+  const top=r.discard[r.discard.length-1], suit=r.suit||suitOf(top);
+  const ok=hand.filter(c=>rankOf(c)==='8'||suitOf(c)===suit||rankOf(c)===rankOf(top));
+  if(!ok.length) return {a:{type:'drawStock'}};
+  if(lvl==='easy'||(lvl==='medium'&&chance(.15))) return {a:{type:'discard'},sel:[rnd(ok)]};
+  const non8=ok.filter(c=>rankOf(c)!=='8');
+  const c=non8.length?argBest(non8,c=>(cnt[suitOf(c)]||0)+handPts(c,'eights')/10+Math.random()*.1):ok[0];
+  return {a:{type:'discard'},sel:[c]};
+}
+function botFish(r,p,lvl){
+  if(r.phase==='fish') return {a:{type:'drawStock'}};
+  const hand=r.hands[p], cnt={};
+  hand.forEach(c=>cnt[rankOf(c)]=(cnt[rankOf(c)]||0)+1);
+  const others=r.order.filter(q=>q!==p), withCards=others.filter(q=>r.hands[q].length);
+  const pool=withCards.length?withCards:others;
+  let rk=null, target=null;
+  if(lvl==='hard'){ const mem=r.fishMem||{};
+    for(const q of withCards) for(const k of Object.keys(cnt)) if(mem[q]&&mem[q][k]&&!rk){ rk=k; target=q; } }
+  if(!rk){
+    const last=(r.fishLast||{})[p], ks=Object.keys(cnt).length>1?Object.keys(cnt).filter(k=>k!==last):Object.keys(cnt);
+    rk=lvl==='easy'?rnd(Object.keys(cnt)):rnd(ks);
+    target=lvl==='easy'?rnd(pool):argBest(pool,q=>r.hands[q].length+Math.random()*2);
+  }
+  return {a:{type:'ask',target},sel:[hand.find(c=>rankOf(c)===rk)]};
+}
+function botClash(r,p,lvl){
+  const hand=r.hands[p], cnt={};
+  hand.forEach(c=>{ if(ccCol(c)!=='K') cnt[ccCol(c)]=(cnt[ccCol(c)]||0)+1; });
+  if(r.phase==='colour') return {a:{type:'colour',col:lvl==='easy'?rnd(CC_COLS):argBest(CC_COLS,x=>(cnt[x]||0)+Math.random()*.1)}};
+  const call=hand.length===2&&r.opts.call==='on'&&!r.called[p]&&(lvl!=='easy'||chance(.75));
+  if(r.phase==='drawn'){
+    if(r.took&&ccCanPlay(r,hand,r.took)&&(lvl!=='easy'||chance(.7))) return {a:{type:'discard'},sel:[r.took],call};
+    return {a:{type:'drawStock'}};
+  }
+  const ok=hand.filter(c=>ccCanPlay(r,hand,c));
+  if(!ok.length) return {a:{type:'drawStock'}};
+  let c;
+  if(lvl==='easy'||(lvl==='medium'&&chance(.15))) c=rnd(ok);
+  else {
+    const nextLen=r.hands[ccNext(r)].length, danger=nextLen<=(lvl==='hard'?3:2);
+    c=argBest(ok,x=>{
+      const v=ccVal(x), wild=ccCol(x)==='K';
+      let s=wild?-20:(cnt[ccCol(x)]||0)*(lvl==='hard'?2:1)+ccPts(x)/20;
+      if(danger&&'SD4'.includes(v)) s+=30;
+      if(lvl==='hard'&&!danger&&'SDF'.includes(v)) s+=2;
+      return s+Math.random()*.1;
+    });
+  }
+  return {a:{type:'discard'},sel:[c],call};
+}
+function botPlan(r,p){
+  const g=G(r), lvl=r.players[p].bot||'medium';
+  if(g.clash) return botClash(r,p,lvl);
+  if(g.eights) return botEights(r,p,lvl);
+  if(g.fish) return botFish(r,p,lvl);
+  if(g.gin) return botGin(r,p,lvl);
+  return botRummy(r,p,lvl);
+}
+function botSafe(r,p){ // simplest legal move, used if the planned move is refused
+  const g=G(r), hand=r.hands[p];
+  if(g.clash) return r.phase==='colour'?{a:{type:'colour',col:'R'}}:{a:{type:'drawStock'}};
+  if(g.eights) return r.phase==='suit'?{a:{type:'suit',suit:'S'}}:{a:{type:'drawStock'}};
+  if(g.fish) return r.phase==='fish'?{a:{type:'drawStock'}}:{a:{type:'ask',target:r.order.find(q=>q!==p)},sel:[hand[0]]};
+  if(r.phase==='draw') return (r.stock.length||r.discard.length<=1)?{a:{type:'drawStock'}}:{a:{type:'drawDiscard'}};
+  const ok=hand.filter(c=>!(c===r.took&&hand.length>1)&&c!==r.mustUse);
+  return {a:{type:'discard'},sel:[ok[0]||hand[0]]};
+}
+function botDo(r,p,m){
+  if(m.sel) r.sel[p]=m.sel;
+  if(m.stage) r.stage[p]=m.stage;
+  if(m.call&&!r.called[p]){ r.called[p]=true; addLog(r,`📣 ${nameOf(r,p)} shouts "Clash!"`); }
+  return apply(r,p,m.a);
+}
+function botTurn(r){
+  if(r.status!=='playing') throw new Error('No round in progress');
+  const p=r.order[r.turn]; if(!isBot(r,p)) throw new Error('Not a computer player\'s turn');
+  const snap=JSON.stringify(r);
+  try{ return botDo(r,p,botPlan(r,p)); }
+  catch(e){ const back=JSON.parse(snap); Object.keys(r).forEach(k=>delete r[k]); Object.assign(r,back); botStats.safe++; return botDo(r,p,botSafe(r,p)); }
+}
 // LOGIC-END
 
 const RULES={
@@ -825,6 +1076,7 @@ function connect(c){
       wasMyTurn=mine;
     }
     render();
+    scheduleBot();
   },err=>toast('Database error: '+err.message));
 }
 // asTurn: the tablet acts for whoever's turn it is
@@ -844,6 +1096,14 @@ async function act(a,asTurn=false){
     if(!res.snapshot.exists()){ toast('Room not found'); return false; }
     return res.committed;
   }catch(e){ toast('Connection problem: '+e.message); return false; }
+}
+// the tablet plays the computer players' turns, one move at a time so everyone can follow
+let botTimer=null;
+function scheduleBot(){
+  clearTimeout(botTimer);
+  if(role!=='table'||!room||room.status!=='playing'||!isBot(room,room.order[room.turn])) return;
+  const g=G(room), quick=room.phase==='play'&&!(g.eights||g.clash||g.fish);
+  botTimer=setTimeout(async()=>{ if(!(await act({type:'bot'},true))) botTimer=setTimeout(scheduleBot,3000); },quick?900:1300);
 }
 function genCode(){const L='ABCDEFGHJKLMNPQRSTUVWXYZ';let s='';for(let i=0;i<4;i++)s+=L[Math.floor(Math.random()*L.length)];return s;}
 async function keepAwake(){try{ if('wakeLock' in navigator) await navigator.wakeLock.request('screen'); }catch{}}
@@ -901,6 +1161,11 @@ function lobbyHTML(r){
     <div class="games">${Object.entries(GAMES).map(([k,x])=>`<button class="gamebtn ${r.game===k?'on':''}" data-act="cfgGame" data-g="${k}">${gameArt(k,'_cards')}<b>${x.name}</b><span>${x.blurb}</span><small>${x.min===x.max?x.min:x.min+'–'+x.max} players</small></button>`).join('')}</div>
     ${opts?`<div style="margin-top:14px">${opts}</div>`:''}
   </div>
+  <div class="panel">
+    <h2>🤖 Computer players</h2>
+    <p class="muted" style="margin-top:0">Short of players? Add computer players to fill the seats – for example 2 phones + 2 computers. They play their turns on the tablet. Tap a computer player's level above to change it.</p>
+    <div class="row">${Object.entries(BOT_LEVELS).map(([k,l])=>`<button class="chip" data-act="addBot" data-l="${k}" ${n>=6?'disabled':''}>＋ ${l}</button>`).join('')}</div>
+  </div>
   <div class="panel" style="text-align:center">
     <p>On each phone open <b>${esc(location.host+location.pathname)}</b> and enter code <b style="color:var(--gold);font-size:26px;letter-spacing:3px">${code}</b></p>
     <div class="row"><button class="ghost" data-act="rules">How to play ${esc(g.name)}</button>
@@ -944,6 +1209,7 @@ function renderTable(){
       <div class="n">${esc(nameOf(r,p))}${r.opened[p]?' ✓':''}${g.clash&&r.status==='playing'&&r.hands[p].length===1?' <span style="color:var(--gold)">📣 1 card!</span>':''}</div>
       ${g.fish&&r.status!=='lobby'?`<div class="books">📚 ${(r.books[p]||[]).length} ${(r.books[p]||[]).join(' ')}</div>`:''}
       <div class="muted">${r.status==='lobby'?'ready':(r.hands[p].length+' cards')} · ${r.players[p].score} ${scoreLabel(r)}</div>
+      ${isBot(r,p)?`<div class="muted">Computer · ${r.status==='lobby'?`<button class="ghost" style="padding:3px 8px;font-size:12px" data-act="botLevel" data-p="${p}">${BOT_LEVELS[r.players[p].bot]||'Medium'} ▸</button>`:(BOT_LEVELS[r.players[p].bot]||'Medium')}</div>`:''}
       ${r.status==='lobby'?`<button class="ghost" style="padding:4px 8px;margin-top:4px;font-size:12px" data-act="kick" data-p="${p}">remove</button>`:''}
     </div>`).join('');
   let body='';
@@ -956,7 +1222,8 @@ function renderTable(){
     let turnbar='';
     if(playing){
       let sub;
-      if(g.eights) sub=r.phase==='suit'?'Choose the new suit':(sel.length===1?'Tap the discard pile to play it – or tap the deck to draw':`Select a card on your phone – or tap the deck to draw${r.suit?' · Suit is '+SYM[r.suit]:''}`);
+      if(isBot(r,cur)) sub='🤖 Thinking…';
+      else if(g.eights) sub=r.phase==='suit'?'Choose the new suit':(sel.length===1?'Tap the discard pile to play it – or tap the deck to draw':`Select a card on your phone – or tap the deck to draw${r.suit?' · Suit is '+SYM[r.suit]:''}`);
       else if(g.clash) sub=r.phase==='colour'?'Choose the new colour':r.phase==='drawn'?(sel.length===1?'Tap the discard pile to play it – or tap Pass':'You can play the card you drew – or tap Pass'):(sel.length===1?'Tap the discard pile to play it – or tap the deck to draw':`Select a card on your phone – or tap the deck to draw · Colour is ${CC_NAME[r.ccCol]}`);
       else if(g.fish) sub=r.phase==='fish'?`🐟 Go fish! Tap the pond`:(sel.length===1?`Tap a player to ask for ${rankOf(sel[0])}s`:'Select a card on your phone, then tap a player to ask');
       else if(drawPh) sub=`Tap the deck or the discard pile to draw${g.deep?' (any card in the pile)':''}`;
@@ -1085,6 +1352,7 @@ function render(){
 
 /* ---------- input ---------- */
 let closeArmed=0;
+const TABLE_TAPS=['ask','suit','colour','tapStock','tapDiscard','tapMeld','tapLay','knock'];
 document.addEventListener('click',async e=>{
   const el=e.target.closest('[data-act]'); if(!el||el.disabled) return;
   const a=el.dataset.act;
@@ -1112,11 +1380,16 @@ document.addEventListener('click',async e=>{
       history.replaceState(null,'',location.pathname); render(); return;
     case 'leave': await act({type:'leave'}); if(unsub) unsub(); role=null; code=null; LS.del('rummySession'); render(); return;
     case 'kick': act({type:'kick',pid:el.dataset.p}); return;
+    case 'addBot': act({type:'addBot',level:el.dataset.l}); return;
+    case 'botLevel': act({type:'botLevel',pid:el.dataset.p}); return;
     case 'fs': try{ document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen(); }catch{} return;
     case 'cfgGame': act({type:'config',game:el.dataset.g}); return;
     case 'cfgOpt': act({type:'config',opt:el.dataset.k,val:el.dataset.v}); return;
     case 'start': case 'next': case 'newgame': act({type:a}); return;
     // --- tablet taps (act for the player whose turn it is) ---
+  }
+  if(TABLE_TAPS.includes(a) && room && room.status==='playing' && isBot(room,room.order[room.turn])) return toast(`🤖 ${nameOf(room,room.order[room.turn])} is playing – wait for your turn`);
+  switch(a){
     case 'ask': act({type:'ask',target:el.dataset.p},true); return;
     case 'suit': act({type:'suit',suit:el.dataset.s},true); return;
     case 'colour': act({type:'colour',col:el.dataset.col},true); return;
