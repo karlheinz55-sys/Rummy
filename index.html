@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b4d33">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Rummy Night</title>
+<style>
+  :root{--felt:#0e5a3c;--felt2:#0a4430;--gold:#f5c542;--ink:#1b1b1b;--red:#c8202f;--panel:rgba(0,0,0,.22)}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;
+    background:radial-gradient(ellipse at center,var(--felt) 0%,var(--felt2) 100%);background-attachment:fixed;
+    touch-action:manipulation;user-select:none;-webkit-user-select:none}
+  button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:12px 16px;font-weight:700;background:var(--gold);color:#2a2000}
+  button.alt{background:#fff;color:#0a4430}
+  button.ghost{background:rgba(255,255,255,.12);color:#fff}
+  button:disabled{opacity:.4}
+  input{font:inherit;width:100%;padding:12px 14px;border-radius:12px;border:0;margin:6px 0;font-size:18px;color:#111;user-select:text;-webkit-user-select:text}
+  textarea{width:100%;min-height:160px;border-radius:12px;padding:10px;font-family:monospace;color:#111;user-select:text;-webkit-user-select:text}
+  h1{margin:.2em 0;font-size:34px;letter-spacing:.5px}
+  h2{margin:.2em 0 .4em;font-size:20px}
+  .wrap{max-width:520px;margin:0 auto;padding:18px}
+  .panel{background:var(--panel);border-radius:18px;padding:16px;margin:14px 0}
+  .big{width:100%;font-size:19px;padding:15px;margin-top:6px}
+  .muted{opacity:.75;font-size:14px}
+  #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(120px);background:#222;color:#fff;padding:12px 18px;border-radius:12px;
+    transition:transform .25s;z-index:99;max-width:90vw;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+  #toast.show{transform:translateX(-50%) translateY(0)}
+
+  /* cards */
+  .card{--w:56px;width:var(--w);height:calc(var(--w)*1.4);background:#fff;color:var(--ink);border-radius:calc(var(--w)*.12);
+    position:relative;flex:0 0 auto;box-shadow:0 2px 5px rgba(0,0,0,.35);transition:transform .12s}
+  .card.red{color:var(--red)}
+  .card .r{position:absolute;left:calc(var(--w)*.08);top:calc(var(--w)*.04);font-weight:800;font-size:calc(var(--w)*.32);line-height:1}
+  .card .s1{position:absolute;left:calc(var(--w)*.09);top:calc(var(--w)*.38);font-size:calc(var(--w)*.26);line-height:1}
+  .card .s{position:absolute;right:calc(var(--w)*.08);bottom:calc(var(--w)*.06);font-size:calc(var(--w)*.55);line-height:1}
+  .card.back{background:repeating-linear-gradient(45deg,#a3152a 0 6px,#c21d35 6px 12px);border:3px solid #fff}
+  .card.empty{background:transparent;border:2px dashed rgba(255,255,255,.4);box-shadow:none}
+  .card.sel{transform:translateY(-12px);box-shadow:0 0 0 3px var(--gold),0 6px 12px rgba(0,0,0,.4)}
+  .card.new::after{content:"NEW";position:absolute;top:-8px;right:-6px;background:var(--gold);color:#2a2000;font-size:10px;font-weight:800;padding:2px 4px;border-radius:6px}
+  .meld{display:flex;padding:6px 8px 6px 4px;border-radius:12px;background:rgba(0,0,0,.18);position:relative}
+  .meld .card{margin-left:calc(var(--w)*-.55)}
+  .meld .card:first-child{margin-left:0}
+  .meld .who{position:absolute;bottom:-16px;left:6px;font-size:11px;opacity:.7;white-space:nowrap}
+
+  /* table view */
+  .table{min-height:100vh;display:flex;flex-direction:column;padding:16px 20px;gap:14px}
+  .tophead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  .code{font-size:20px;background:var(--panel);padding:8px 14px;border-radius:12px}
+  .code b{font-size:30px;letter-spacing:4px;color:var(--gold)}
+  .players{display:flex;gap:10px;flex-wrap:wrap}
+  .pchip{background:var(--panel);border-radius:14px;padding:10px 14px;min-width:120px;border:3px solid transparent}
+  .pchip.turn{border-color:var(--gold);background:rgba(245,197,66,.18)}
+  .pchip .n{font-weight:800;font-size:18px}
+  .center{display:flex;justify-content:center;align-items:flex-end;gap:40px;padding:10px}
+  .pile{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:14px;opacity:.95;background:none;color:#fff;padding:0}
+  .stack{position:relative}
+  .meldsbig{display:flex;flex-wrap:wrap;gap:26px 18px;align-content:flex-start;flex:1;padding:6px 4px 20px}
+  .log{font-size:15px;opacity:.85;background:var(--panel);border-radius:12px;padding:8px 12px;max-height:120px;overflow:auto}
+  .log div:last-child{font-weight:700;opacity:1}
+  .banner{background:var(--gold);color:#2a2000;border-radius:16px;padding:16px;text-align:center}
+  .banner h2{font-size:28px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+
+  /* phone view */
+  .phone{min-height:100vh;display:flex;flex-direction:column;padding:10px 10px calc(10px + env(safe-area-inset-bottom))}
+  .status{border-radius:14px;padding:12px;text-align:center;font-weight:700;background:var(--panel)}
+  .status.mine{background:var(--gold);color:#2a2000}
+  .mini{display:flex;gap:14px;align-items:center;padding:10px 4px}
+  .mini .card{--w:48px}
+  .others{flex:1;font-size:13px;text-align:right;line-height:1.5}
+  .others .t{color:var(--gold);font-weight:800}
+  .meldsmall{display:flex;gap:10px 10px;overflow-x:auto;padding:8px 4px 22px;min-height:20px}
+  .meldsmall .card{--w:34px}
+  .meldsmall .meld.target{box-shadow:0 0 0 2px var(--gold)}
+  .hand{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;padding:18px 2px 10px;margin-top:auto}
+  .hand .card{--w:min(14vw,66px)}
+  .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-top:6px}
+  .actions .small{display:flex;gap:8px;grid-column:1/-1}
+  .actions .small button{flex:1;padding:9px;font-size:14px}
+  .hint{text-align:center;font-size:13px;opacity:.75;min-height:18px;padding:4px}
+  @media (min-width:900px){ .center .card{--w:110px} .meldsbig .card{--w:62px} }
+  @media (max-width:899px){ .center .card{--w:84px} .meldsbig .card{--w:48px} }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast"></div>
+
+<script type="module">
+/* ============================================================
+   1) PASTE YOUR FIREBASE CONFIG HERE
+   (Firebase console → Project settings → Your apps → Web app)
+   ============================================================ */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCky8WgwfPWjrq762Ul3JHNoiqTAPXzRxo",
+  authDomain: "rummy-3c052.firebaseapp.com",
+  databaseURL: "https://rummy-3c052-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "rummy-3c052",
+  storageBucket: "rummy-3c052.firebasestorage.app",
+  messagingSenderId: "1023943535555",
+  appId: "1:1023943535555:web:6b5c2634f49eee64dceb76"
+};
+
+// LOGIC-START
+const RANKS=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+const SUITS=['S','H','D','C'];
+const SORT_SUITS=['S','H','C','D'];
+const SYM={S:'♠',H:'♥',D:'♦',C:'♣'};
+const rankOf=c=>c.slice(0,-1);
+const suitOf=c=>c.slice(-1);
+const val=c=>RANKS.indexOf(rankOf(c))+1;
+const points=c=>Math.min(val(c),10);           // A=1, 2-10 face value, J/Q/K=10
+const pretty=c=>rankOf(c)+SYM[suitOf(c)];
+
+function newDeck(){const d=[];for(const s of SUITS)for(const r of RANKS)d.push(r+s);return d;}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function sortSet(cs){return [...cs].sort((a,b)=>SORT_SUITS.indexOf(suitOf(a))-SORT_SUITS.indexOf(suitOf(b)));}
+function sortHand(cs,mode){
+  return [...cs].sort((a,b)=> mode==='suit'
+    ? (SORT_SUITS.indexOf(suitOf(a))-SORT_SUITS.indexOf(suitOf(b)) || val(a)-val(b))
+    : (val(a)-val(b) || SORT_SUITS.indexOf(suitOf(a))-SORT_SUITS.indexOf(suitOf(b))));
+}
+function isSet(cs){
+  if(cs.length<3||cs.length>4) return false;
+  const r=rankOf(cs[0]);
+  return cs.every(c=>rankOf(c)===r) && new Set(cs.map(suitOf)).size===cs.length;
+}
+// Run: 3+ consecutive cards of one suit. Ace can be low (A-2-3) or high (Q-K-A), no wrap-around.
+function runOrder(cs){
+  if(cs.length<3) return null;
+  const s=suitOf(cs[0]);
+  if(!cs.every(c=>suitOf(c)===s)) return null;
+  for(const aceHigh of [false,true]){
+    const sorted=cs.map(c=>{const v=val(c);return [(aceHigh&&v===1)?14:v,c];}).sort((a,b)=>a[0]-b[0]);
+    let ok=true;
+    for(let i=1;i<sorted.length;i++) if(sorted[i][0]!==sorted[i-1][0]+1){ok=false;break;}
+    if(ok) return sorted.map(x=>x[1]);
+  }
+  return null;
+}
+function classify(cs){
+  if(isSet(cs)) return {type:'set',cards:sortSet(cs)};
+  const r=runOrder(cs);
+  return r?{type:'run',cards:r}:null;
+}
+function norm(r){
+  if(!r) return r;
+  r.players=r.players||{};
+  r.order=r.order||[];
+  r.hands=r.hands||{};
+  r.order.forEach(p=>{r.hands[p]=r.hands[p]||[]; if(r.players[p]) r.players[p].score=r.players[p].score||0;});
+  r.stock=r.stock||[];
+  r.discard=r.discard||[];
+  r.melds=(r.melds||[]).map(m=>({...m,cards:m.cards||[]}));
+  r.log=r.log||[];
+  return r;
+}
+const nameOf=(r,p)=>(r.players[p]&&r.players[p].name)||'?';
+function addLog(r,m){r.log=[...r.log,m].slice(-8);}
+function removeCards(hand,cards){
+  for(const c of cards){const i=hand.indexOf(c); if(i<0) throw new Error("That card isn't in your hand"); hand.splice(i,1);}
+}
+function deal(r){
+  const n=r.order.length, deck=shuffle(newDeck()), size=n===2?10:7;
+  r.hands={}; r.order.forEach(p=>r.hands[p]=[]);
+  for(let i=0;i<size;i++) r.order.forEach(p=>r.hands[p].push(deck.pop()));
+  r.discard=[deck.pop()]; r.stock=deck; r.melds=[];
+  r.round=(r.round||0)+1; r.turn=(r.round-1)%n; r.phase='draw'; r.took=null;
+  r.status='playing'; r.lastRound=null; r.log=[];
+  addLog(r,`Round ${r.round} dealt. ${nameOf(r,r.order[r.turn])} goes first.`);
+}
+function endRound(r,winner){
+  const pts={}; let total=0;
+  r.order.forEach(p=>{ if(p===winner) return; const v=r.hands[p].reduce((s,c)=>s+points(c),0); pts[p]=v; total+=v; });
+  r.players[winner].score=(r.players[winner].score||0)+total;
+  r.status='roundover'; r.lastRound={winner,pts,total}; r.phase=null; r.took=null;
+  addLog(r,`🎉 ${nameOf(r,winner)} went out and scores ${total}!`);
+}
+function apply(r,pid,a){
+  switch(a.type){
+    case 'join':
+      if(r.players[pid]){ r.players[pid].name=a.name; return r; }
+      if(r.status!=='lobby') throw new Error('Game already started. Ask the table to start a new game.');
+      if(r.order.length>=4) throw new Error('Table is full (4 players max)');
+      r.players[pid]={name:a.name,score:0}; r.order.push(pid); return r;
+    case 'leave':
+      if(r.status!=='lobby') throw new Error("You can't leave mid-game");
+      delete r.players[pid]; r.order=r.order.filter(p=>p!==pid); return r;
+    case 'kick':
+      if(r.status!=='lobby') throw new Error('Only in the lobby');
+      delete r.players[a.pid]; r.order=r.order.filter(p=>p!==a.pid); return r;
+    case 'start': case 'next':
+      if(r.order.length<2) throw new Error('Need at least 2 players');
+      deal(r); return r;
+    case 'newgame':
+      r.order.forEach(p=>r.players[p].score=0);
+      Object.assign(r,{round:0,status:'lobby',lastRound:null,melds:[],hands:{},stock:[],discard:[],log:[],phase:null,took:null});
+      return r;
+  }
+  if(r.status!=='playing') throw new Error('No round in progress');
+  if(r.order[r.turn]!==pid) throw new Error("It's not your turn");
+  const hand=r.hands[pid], me=nameOf(r,pid);
+  switch(a.type){
+    case 'drawStock':{
+      if(r.phase!=='draw') throw new Error('You already drew this turn');
+      if(!r.stock.length){
+        if(r.discard.length<=1) throw new Error('No cards left to draw');
+        const top=r.discard.pop(); r.stock=shuffle(r.discard); r.discard=[top];
+        addLog(r,'Discard pile shuffled back into the stock.');
+      }
+      hand.push(r.stock.pop()); r.phase='play'; r.took=null;
+      addLog(r,`${me} drew from the stock.`); return r;
+    }
+    case 'drawDiscard':{
+      if(r.phase!=='draw') throw new Error('You already drew this turn');
+      if(!r.discard.length) throw new Error('Discard pile is empty');
+      const c=r.discard.pop(); hand.push(c); r.phase='play'; r.took=c;
+      addLog(r,`${me} picked up the ${pretty(c)}.`); return r;
+    }
+    case 'meld':{
+      if(r.phase!=='play') throw new Error('Draw a card first');
+      const m=classify(a.cards||[]);
+      if(!m) throw new Error('Not a valid set (3–4 of a kind) or run (3+ in a row, same suit)');
+      removeCards(hand,a.cards); r.melds.push({...m,by:pid});
+      addLog(r,`${me} laid down ${m.cards.map(pretty).join(' ')}.`);
+      if(!hand.length) endRound(r,pid);
+      return r;
+    }
+    case 'layoff':{
+      if(r.phase!=='play') throw new Error('Draw a card first');
+      const t=r.melds[a.meld]; if(!t) throw new Error('That meld is gone');
+      const m=classify([...t.cards,...(a.cards||[])]);
+      if(!m) throw new Error("Those cards don't fit on that meld");
+      removeCards(hand,a.cards); r.melds[a.meld]={...t,type:m.type,cards:m.cards};
+      addLog(r,`${me} added ${a.cards.map(pretty).join(' ')} to a meld.`);
+      if(!hand.length) endRound(r,pid);
+      return r;
+    }
+    case 'discard':{
+      if(r.phase!=='play') throw new Error('Draw a card first');
+      if(a.card===r.took && hand.length>1) throw new Error("You can't throw back the card you just picked up");
+      removeCards(hand,[a.card]); r.discard.push(a.card);
+      addLog(r,`${me} discarded the ${pretty(a.card)}.`);
+      if(!hand.length){ endRound(r,pid); return r; }
+      r.turn=(r.turn+1)%r.order.length; r.phase='draw'; r.took=null;
+      return r;
+    }
+  }
+  throw new Error('Unknown move');
+}
+// LOGIC-END
+
+/* ---------------- app ---------------- */
+const $app=document.getElementById('app');
+const toastEl=document.getElementById('toast');
+function toast(m){toastEl.textContent=m;toastEl.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>toastEl.classList.remove('show'),2800);}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch{return d;}},
+          set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch{}},
+          del(k){try{localStorage.removeItem(k);}catch{}}};
+
+let pid=LS.get('rummyPid',null);
+if(!pid){pid='p'+Math.random().toString(36).slice(2,10);LS.set('rummyPid',pid);}
+
+let FB=null, db=null, roomRef=null, unsub=null;
+let room=null, code=null, role=null;          // role: 'table' | 'player'
+let selected=new Set(), sortMode=LS.get('rummySort','suit'), wasMyTurn=false, wakeLock=null;
+
+function cardHTML(c,{cls='',act='',extra=''}={}){
+  const red=(suitOf(c)==='H'||suitOf(c)==='D')?' red':'';
+  return `<div class="card${red} ${cls}" ${act?`data-act="${act}" data-c="${c}"`:''} ${extra}><span class="r">${rankOf(c)}</span><span class="s1">${SYM[suitOf(c)]}</span><span class="s">${SYM[suitOf(c)]}</span></div>`;
+}
+const backHTML=(extra='')=>`<div class="card back" ${extra}></div>`;
+const emptyHTML=()=>`<div class="card empty"></div>`;
+function meldHTML(m,i,{act='',target=false}={}){
+  return `<div class="meld${target?' target':''}" ${act?`data-act="${act}" data-i="${i}"`:''}>${m.cards.map(c=>cardHTML(c)).join('')}<span class="who">${esc(nameOf(room,m.by))}</span></div>`;
+}
+
+/* ---------- firebase ---------- */
+function getConfig(){
+  if(FIREBASE_CONFIG.apiKey && !FIREBASE_CONFIG.apiKey.startsWith('PASTE') && FIREBASE_CONFIG.databaseURL) return FIREBASE_CONFIG;
+  return LS.get('rummyFbConfig',null);
+}
+async function initFirebase(cfg){
+  const appMod=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
+  const dbMod=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js');
+  FB=dbMod;
+  db=dbMod.getDatabase(appMod.initializeApp(cfg));
+}
+function connect(c){
+  code=c; roomRef=FB.ref(db,'rooms/'+c);
+  if(unsub) unsub();
+  unsub=FB.onValue(roomRef,snap=>{
+    room=norm(snap.val());
+    if(room && role==='player'){
+      const mine=room.status==='playing' && room.order[room.turn]===pid;
+      if(mine && !wasMyTurn && navigator.vibrate) navigator.vibrate([120,60,120]);
+      wasMyTurn=mine;
+      const hand=room.hands[pid]||[];
+      selected=new Set([...selected].filter(c=>hand.includes(c)));
+    }
+    render();
+  },err=>toast('Database error: '+err.message));
+}
+async function act(a){
+  let err=null;
+  try{
+    const res=await FB.runTransaction(roomRef,cur=>{
+      err=null;
+      if(cur===null) return null;
+      try{ return apply(norm(structuredClone(cur)),pid,a); }
+      catch(e){ err=e.message; return; }
+    });
+    if(err){ toast(err); return false; }
+    if(!res.snapshot.exists()){ toast('Room not found'); return false; }
+    return res.committed;
+  }catch(e){ toast('Connection problem: '+e.message); return false; }
+}
+function genCode(){const L='ABCDEFGHJKLMNPQRSTUVWXYZ';let s='';for(let i=0;i<4;i++)s+=L[Math.floor(Math.random()*L.length)];return s;}
+async function keepAwake(){try{ if('wakeLock' in navigator) wakeLock=await navigator.wakeLock.request('screen'); }catch{}}
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && role==='table') keepAwake(); });
+
+/* ---------- screens ---------- */
+function renderSetup(){
+  $app.innerHTML=`<div class="wrap"><h1>🃏 Rummy Night</h1>
+  <div class="panel"><h2>Connect Firebase</h2>
+  <p class="muted">Paste your Firebase web config (the <code>firebaseConfig = {...}</code> block). It must include <b>databaseURL</b>. Better: paste it into the top of index.html so every device has it automatically.</p>
+  <textarea id="cfg" placeholder='apiKey: "...", databaseURL: "https://....firebaseio.com", ...'></textarea>
+  <button class="big" data-act="saveCfg">Save & continue</button></div></div>`;
+}
+function renderHome(){
+  const params=new URLSearchParams(location.search);
+  const pre=(params.get('room')||'').toUpperCase();
+  $app.innerHTML=`<div class="wrap">
+    <h1>🃏 Rummy Night</h1>
+    <div class="panel"><h2>Join as a player</h2>
+      <input id="name" placeholder="Your name" maxlength="14" value="${esc(LS.get('rummyName',''))}">
+      <input id="code" placeholder="Room code (4 letters)" maxlength="4" autocapitalize="characters" value="${esc(pre)}">
+      <button class="big" data-act="join">Join game</button></div>
+    <div class="panel"><h2>Middle of the table</h2>
+      <p class="muted">Open this on the tablet everyone can see. It shows the piles and the cards laid down.</p>
+      <button class="big alt" data-act="create">Create table</button></div>
+  </div>`;
+}
+function renderLost(){
+  $app.innerHTML=`<div class="wrap"><div class="panel"><h2>Room ${esc(code)} is closed</h2><button class="big" data-act="home">Back</button></div></div>`;
+}
+
+function renderTable(){
+  const r=room, joinUrl=location.origin+location.pathname+'?room='+code;
+  const chips=r.order.map((p,i)=>`<div class="pchip ${r.status==='playing'&&r.turn===i?'turn':''}">
+      <div class="n">${esc(nameOf(r,p))}</div>
+      <div class="muted">${r.status==='lobby'?'ready':(r.hands[p].length+' cards')} · ${r.players[p].score} pts</div>
+      ${r.status==='lobby'?`<button class="ghost" style="padding:4px 8px;margin-top:4px;font-size:12px" data-act="kick" data-p="${p}">remove</button>`:''}
+    </div>`).join('');
+  let body='';
+  if(r.status==='lobby'){
+    body=`<div class="panel" style="text-align:center">
+      <h2>Waiting for players…</h2>
+      <p>On each phone, open <b>${esc(location.host+location.pathname)}</b> and enter code <b style="color:var(--gold);font-size:24px;letter-spacing:3px">${code}</b></p>
+      <p class="muted">2–4 players. 2 players get 10 cards, 3–4 players get 7.</p>
+      <button class="big" style="max-width:320px" data-act="start" ${r.order.length<2?'disabled':''}>Deal the cards</button></div>`;
+  } else {
+    const top=r.discard[r.discard.length-1], under=r.discard[r.discard.length-2];
+    let banner='';
+    if(r.status==='roundover' && r.lastRound){
+      const w=r.lastRound.winner;
+      banner=`<div class="banner"><h2>🎉 ${esc(nameOf(r,w))} wins round ${r.round}! +${r.lastRound.total}</h2>
+        <div>${r.order.filter(p=>p!==w).map(p=>`${esc(nameOf(r,p))}: ${(r.lastRound.pts||{})[p]||0} left in hand`).join(' · ')}</div>
+        <div class="row" style="margin-top:12px"><button class="alt" data-act="next">Deal next round</button><button class="ghost" style="color:#2a2000;background:rgba(0,0,0,.1)" data-act="newgame">New game (reset scores)</button></div></div>`;
+    }
+    body=`${banner}
+      <div class="center">
+        <div class="pile">${r.stock.length?backHTML():emptyHTML()}<span>Stock · ${r.stock.length}</span></div>
+        <div class="pile"><div class="stack">${top?cardHTML(top):emptyHTML()}</div><span>Discard${under?' · under: '+pretty(under):''}</span></div>
+      </div>
+      <div class="meldsbig">${r.melds.length?r.melds.map((m,i)=>meldHTML(m,i)).join(''):'<div class="muted">No cards laid down yet</div>'}</div>
+      <div class="log">${r.log.map(l=>`<div>${esc(l)}</div>`).join('')}</div>`;
+  }
+  $app.innerHTML=`<div class="table">
+    <div class="tophead"><div class="code">Room <b>${code}</b>${r.round?` · Round ${r.round}`:''}</div>
+      <div class="row"><button class="ghost" data-act="fs">Full screen</button><button class="ghost" data-act="close">Close table</button></div></div>
+    <div class="players">${chips||'<div class="muted">No players yet</div>'}</div>
+    ${body}</div>`;
+  const lg=$app.querySelector('.log'); if(lg) lg.scrollTop=lg.scrollHeight;
+}
+
+function renderPlayer(){
+  const r=room;
+  if(!r.players[pid]){
+    $app.innerHTML=`<div class="wrap"><div class="panel"><h2>You're not at this table</h2><p class="muted">You may have been removed. Join again?</p><button class="big" data-act="home">Back</button></div></div>`;
+    return;
+  }
+  const me=nameOf(r,pid);
+  if(r.status==='lobby'){
+    $app.innerHTML=`<div class="wrap"><div class="panel" style="text-align:center"><h2>Hi ${esc(me)} 👋</h2>
+      <p>You're in room <b style="color:var(--gold)">${code}</b>.</p><p class="muted">Waiting for the table to deal…</p>
+      <p>${r.order.map(p=>esc(nameOf(r,p))).join(' · ')}</p>
+      <button class="ghost" data-act="leave">Leave</button></div></div>`;
+    return;
+  }
+  const hand=sortHand(r.hands[pid]||[],sortMode);
+  const myTurn=r.status==='playing' && r.order[r.turn]===pid;
+  const turnName=nameOf(r,r.order[r.turn]);
+  let status, hint='';
+  if(r.status==='roundover'){
+    const w=r.lastRound&&r.lastRound.winner;
+    status=w===pid?`🎉 You went out! +${r.lastRound.total}`:`${esc(nameOf(r,w))} went out. You had ${(r.lastRound.pts||{})[pid]||0} points left.`;
+    hint='Waiting for the table to deal the next round';
+  } else if(myTurn && r.phase==='draw'){ status='Your turn: tap the stock or the discard'; }
+  else if(myTurn){ status='Lay down cards, then discard one'; hint=selected.size?'Tap Meld, Discard, or tap a meld above to add to it':'Select cards in your hand'; }
+  else status=`Waiting for ${esc(turnName)}…`;
+
+  const top=r.discard[r.discard.length-1];
+  const canDraw=myTurn && r.phase==='draw', canPlay=myTurn && r.phase==='play';
+  const others=r.order.map((p,i)=>`<div class="${r.status==='playing'&&r.turn===i?'t':''}">${esc(nameOf(r,p))}${p===pid?' (you)':''}: ${r.hands[p].length} · ${r.players[p].score} pts</div>`).join('');
+
+  $app.innerHTML=`<div class="phone">
+    <div class="status ${myTurn?'mine':''}">${status}</div>
+    <div class="mini">
+      <button class="pile" data-act="drawStock" ${canDraw?'':'disabled'} style="opacity:1">${r.stock.length?backHTML():emptyHTML()}<span>${r.stock.length}</span></button>
+      <button class="pile" data-act="drawDiscard" ${canDraw&&top?'':'disabled'} style="opacity:1">${top?cardHTML(top):emptyHTML()}<span>discard</span></button>
+      <div class="others">${others}</div>
+    </div>
+    <div class="meldsmall">${r.melds.map((m,i)=>meldHTML(m,i,{act:'layoff',target:canPlay&&selected.size>0})).join('')}</div>
+    <div class="hand">${hand.map(c=>cardHTML(c,{act:'sel',cls:(selected.has(c)?'sel ':'')+(c===r.took?'new':'')})).join('')}</div>
+    <div class="hint">${hint}</div>
+    <div class="actions">
+      <button data-act="meld" ${canPlay&&selected.size>=3?'':'disabled'}>Meld${selected.size?` (${selected.size})`:''}</button>
+      <button class="alt" data-act="discard" ${canPlay&&selected.size===1?'':'disabled'}>Discard</button>
+      <div class="small">
+        <button class="ghost" data-act="sort">Sort: ${sortMode==='suit'?'by suit':'by number'}</button>
+        <button class="ghost" data-act="clear" ${selected.size?'':'disabled'}>Clear</button>
+        <button class="ghost" data-act="exit">Exit</button>
+      </div>
+    </div></div>`;
+}
+
+function render(){
+  if(!db) return renderSetup();
+  if(!role||!code) return renderHome();
+  if(!room) return renderLost();
+  role==='table'?renderTable():renderPlayer();
+}
+
+/* ---------- actions ---------- */
+document.addEventListener('click',async e=>{
+  const el=e.target.closest('[data-act]'); if(!el||el.disabled) return;
+  const a=el.dataset.act;
+  switch(a){
+    case 'saveCfg':{
+      const t=document.getElementById('cfg').value, o={};
+      t.replace(/["']?(\w+)["']?\s*:\s*["']([^"']+)["']/g,(m,k,v)=>{o[k]=v;});
+      if(!o.apiKey||!o.databaseURL) return toast('Need at least apiKey and databaseURL');
+      LS.set('rummyFbConfig',o); location.reload(); break;
+    }
+    case 'create':{
+      let c;
+      for(let i=0;i<10;i++){ c=genCode(); const s=await FB.get(FB.ref(db,'rooms/'+c)); if(!s.exists()) break; }
+      await FB.set(FB.ref(db,'rooms/'+c),{created:Date.now(),status:'lobby',round:0});
+      role='table'; LS.set('rummySession',{role,code:c}); keepAwake(); connect(c); break;
+    }
+    case 'join':{
+      const name=document.getElementById('name').value.trim();
+      const c=document.getElementById('code').value.trim().toUpperCase();
+      if(!name) return toast('Enter your name');
+      if(c.length!==4) return toast('Enter the 4-letter room code');
+      LS.set('rummyName',name);
+      roomRef=FB.ref(db,'rooms/'+c);
+      if(await act({type:'join',name})){ role='player'; LS.set('rummySession',{role,code:c}); connect(c); }
+      break;
+    }
+    case 'home': case 'exit': case 'close':
+      if(a==='close' && !confirmClose()) return;
+      if(a==='close') await FB.set(roomRef,null);
+      if(unsub) unsub(); unsub=null; role=null; code=null; room=null; LS.del('rummySession');
+      history.replaceState(null,'',location.pathname); render(); break;
+    case 'leave': await act({type:'leave'}); if(unsub) unsub(); role=null; code=null; LS.del('rummySession'); render(); break;
+    case 'kick': act({type:'kick',pid:el.dataset.p}); break;
+    case 'fs': try{ document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen(); }catch{} break;
+    case 'start': case 'next': case 'newgame': act({type:a}); break;
+    case 'drawStock': case 'drawDiscard': act({type:a}); break;
+    case 'sel':{ const c=el.dataset.c; selected.has(c)?selected.delete(c):selected.add(c); render(); break; }
+    case 'clear': selected.clear(); render(); break;
+    case 'sort': sortMode=sortMode==='suit'?'rank':'suit'; LS.set('rummySort',sortMode); render(); break;
+    case 'meld':{ const cards=[...selected]; if(await act({type:'meld',cards})){ selected.clear(); render(); } break; }
+    case 'discard':{ const card=[...selected][0]; if(await act({type:'discard',card})){ selected.clear(); render(); } break; }
+    case 'layoff':{
+      if(!(room&&room.status==='playing'&&room.order[room.turn]===pid&&room.phase==='play')) return;
+      if(!selected.size) return toast('Select card(s) from your hand first, then tap the meld');
+      if(await act({type:'layoff',meld:+el.dataset.i,cards:[...selected]})){ selected.clear(); render(); }
+      break;
+    }
+  }
+});
+// Simple in-page confirm (avoids blocking browser dialogs)
+let closeArmed=0;
+function confirmClose(){ if(Date.now()-closeArmed<3000) return true; closeArmed=Date.now(); toast('Tap "Close table" again to end the game for everyone'); return false; }
+
+/* ---------- boot ---------- */
+(async()=>{
+  const cfg=getConfig();
+  if(!cfg){ renderSetup(); return; }
+  try{ await initFirebase(cfg); }catch(e){ $app.innerHTML=`<div class="wrap"><div class="panel">Couldn't load Firebase: ${esc(e.message)}</div></div>`; return; }
+  const s=LS.get('rummySession',null);
+  if(s&&s.code){ role=s.role; if(role==='table') keepAwake(); connect(s.code); }
+  else render();
+})();
+</script>
+</body>
+</html>
