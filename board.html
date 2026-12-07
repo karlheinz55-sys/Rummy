@@ -325,7 +325,7 @@ async function initFirebase(){
   db=FB.getDatabase(appMod.initializeApp(FIREBASE_CONFIG));
 }
 function connect(c){
-  code=c; roomRef=FB.ref(db,'boards/'+c); if(unsub) unsub();
+  code=c; roomRef=FB.ref(db,'rooms/b_'+c); if(unsub) unsub();
   unsub=FB.onValue(roomRef,snap=>{
     room=norm(snap.val());
     if(room&&role==='player'){ const mine=room.status==='playing'&&room.order[room.turn]===pid; if(mine&&!wasMyTurn&&navigator.vibrate) try{navigator.vibrate([150,80,150]);}catch{} wasMyTurn=mine; }
@@ -529,11 +529,11 @@ document.addEventListener('click',async e=>{
   const a=el.dataset.act;
   switch(a){
     case 'rules': showRules=!showRules; render(); return;
-    case 'create':{ let c; for(let i=0;i<10;i++){ c=genCode(); const s=await FB.get(FB.ref(db,'boards/'+c)); if(!s.exists()) break; }
-      await FB.set(FB.ref(db,'boards/'+c),{created:Date.now(),status:'lobby',game:'snakes'}); role='table'; LS.set('boardSession',{role,code:c}); keepAwake(); connect(c); return; }
+    case 'create':{ try{ let c; for(let i=0;i<10;i++){ c=genCode(); const s=await FB.get(FB.ref(db,'rooms/b_'+c)); if(!s.exists()) break; }
+      await FB.set(FB.ref(db,'rooms/b_'+c),{created:Date.now(),status:'lobby',game:'snakes'}); role='table'; LS.set('boardSession',{role,code:c}); keepAwake(); connect(c); }catch(e){ toast("Couldn't create the board: "+e.message); } return; }
     case 'join':{ const name=document.getElementById('name').value.trim(), c=document.getElementById('code').value.trim().toUpperCase();
       if(!name) return toast('Enter your name'); if(c.length!==4) return toast('Enter the 4-letter room code');
-      LS.set('rummyName',name); roomRef=FB.ref(db,'boards/'+c);
+      LS.set('rummyName',name); roomRef=FB.ref(db,'rooms/b_'+c);
       if(await act({type:'join',name})){ role='player'; LS.set('boardSession',{role,code:c}); connect(c); } return; }
     case 'home': case 'exit': case 'close':
       if(a==='close'){ if(Date.now()-closeArmed>3000){ closeArmed=Date.now(); return toast('Tap "Close board" again to end it for everyone'); } await FB.set(roomRef,null); }
