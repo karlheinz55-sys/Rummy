@@ -129,6 +129,8 @@
   .bar{display:flex;gap:8px;flex-wrap:wrap}
   .bar button{flex:1;padding:11px 8px;font-size:14px}
 </style>
+<link rel="stylesheet" href="theme.css">
+<script src="art.js"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -857,21 +859,27 @@ function rulesModal(){
 }
 function renderHome(){
   const pre=(new URLSearchParams(location.search).get('room')||'').toUpperCase();
-  $app.innerHTML=`<div class="wrap">
-    <h1>🃏 Rummy Night</h1>
-    <div class="panel"><h2>Join as a player</h2>
-      <input id="name" placeholder="Your name" maxlength="14" value="${esc(LS.get('rummyName',''))}">
-      <input id="code" placeholder="Room code (4 letters)" maxlength="4" autocapitalize="characters" value="${esc(pre)}">
-      <button class="big" data-act="join">Join game</button></div>
-    <div class="panel"><h2>Middle of the table</h2>
-      <p class="muted">Open this on the tablet everyone can see. Everything is played by tapping here – phones just hold your hand.</p>
-      <button class="big alt" data-act="create">Create table</button></div>
-    <div class="panel"><h2>Board games</h2>
-      <p class="muted">Ludo, Snakes & Ladders, Connect Four, Draughts, Battleships – the tablet is the board.</p>
-      <a href="board.html"><button class="big ghost">Play Board Games</button></a></div>
-    <div class="panel"><h2>Solitaire</h2>
-      <p class="muted">Play on your own: Klondike, Spider or FreeCell. No room code needed.</p>
-      <a href="solitaire.html"><button class="big ghost">Play Solitaire</button></a></div>
+  const tile=(art,title,text,go,attrs,tag='a')=>`<${tag} class="hubtile" ${attrs}>${gameArt(art)}<div class="ht"><b>${title}</b><span>${text}</span><div class="go">${go}</div></div></${tag}>`;
+  $app.innerHTML=`<div class="wrap home">
+    <header class="hero">${rnLogo()}<div><h1>Rummy Night</h1><p>Cards, board games &amp; more for the whole table</p></div></header>
+    <div class="homegrid">
+      <div>
+        <div class="panel"><h2>📱 Join a game</h2>
+          <p class="muted">On your phone: type your name and the 4-letter code shown on the tablet.</p>
+          <input id="name" placeholder="Your name" maxlength="14" value="${esc(LS.get('rummyName',''))}">
+          <input id="code" placeholder="Room code (4 letters)" maxlength="4" autocapitalize="characters" value="${esc(pre)}">
+          <button class="big" data-act="join">Join game</button></div>
+      </div>
+      <div>
+        <h2 class="sect">🎮 Start a game on the tablet</h2>
+        <div class="hub">
+          ${tile('hub_cards','Card Games',Object.values(GAMES).map(g=>g.name).join(' · '),'Create table','data-act="create"','button')}
+          ${tile('hub_board','Board Games','Ludo, Snakes &amp; Ladders, Connect Four, Draughts, Battleships, Tile Rummy and more','Open','href="board.html"')}
+          ${tile('hub_solo','Solitaire','Play on your own: Klondike, Spider, FreeCell, Code Breaker. No room code needed.','Play solo','href="solitaire.html"')}
+        </div>
+        <div class="howto"><div><b>1.</b> Open this on the tablet in the middle of the table and pick a game.</div><div><b>2.</b> Everyone joins on their phone with the room code.</div><div><b>3.</b> Play by tapping the tablet. Your phone holds your hand.</div></div>
+      </div>
+    </div>
   </div>`;
 }
 function renderLost(){ $app.innerHTML=`<div class="wrap"><div class="panel"><h2>Room ${esc(code)} is closed</h2><button class="big" data-act="home">Back</button></div></div>`; }
@@ -889,7 +897,7 @@ function lobbyHTML(r){
   const n=r.order.length, okCount=n>=g.min&&n<=g.max;
   return `<div class="panel">
     <h2>Choose a game</h2>
-    <div class="games">${Object.entries(GAMES).map(([k,x])=>`<button class="gamebtn ${r.game===k?'on':''}" data-act="cfgGame" data-g="${k}"><b>${x.name}</b><span>${x.blurb}</span><small>${x.min===x.max?x.min:x.min+'–'+x.max} players</small></button>`).join('')}</div>
+    <div class="games">${Object.entries(GAMES).map(([k,x])=>`<button class="gamebtn ${r.game===k?'on':''}" data-act="cfgGame" data-g="${k}">${gameArt(k,'_cards')}<b>${x.name}</b><span>${x.blurb}</span><small>${x.min===x.max?x.min:x.min+'–'+x.max} players</small></button>`).join('')}</div>
     ${opts?`<div style="margin-top:14px">${opts}</div>`:''}
   </div>
   <div class="panel" style="text-align:center">

@@ -1,0 +1,70 @@
+/* Rummy Night – shared look (loaded after each page's own styles).
+   Keeps each page's colours; adds friendlier fonts, depth and the picture tiles. */
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap');
+
+:root{--ink2:#1f2440;--soft:0 10px 28px rgba(0,0,0,.28)}
+body{font-family:"Nunito",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1,h2,h3,.gamebtn b,.hubtile b,.pname{font-family:"Fredoka","Nunito",system-ui,sans-serif;font-weight:600;letter-spacing:.2px}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background-image:radial-gradient(rgba(255,255,255,.07) 1.2px,transparent 1.6px);background-size:22px 22px}
+
+/* panels, inputs, menu buttons */
+.panel{border:1px solid rgba(255,255,255,.1);box-shadow:var(--soft)}
+.panel h2{display:flex;align-items:center;gap:8px}
+input{border:2px solid transparent!important;box-shadow:inset 0 2px 5px rgba(0,0,0,.15);transition:border-color .15s}
+input:focus{outline:none;border-color:var(--gold)!important}
+.wrap button,.panel button,.banner button,.modal .box button{box-shadow:0 4px 0 rgba(0,0,0,.28);transition:transform .08s,box-shadow .08s,filter .15s}
+.wrap button:active,.panel button:active,.banner button:active,.modal .box button:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.28)}
+.wrap button:disabled,.panel button:disabled{box-shadow:none;transform:none}
+.modal .box,.box{box-shadow:0 20px 50px rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.12)}
+#toast{border-radius:999px;font-weight:700}
+
+/* game pictures */
+.gameart{display:block;width:100%;height:auto;aspect-ratio:16/10}
+
+/* game choice buttons (lobby) */
+.panel .gamebtn{position:relative;padding:0;overflow:hidden;gap:3px;border-radius:16px;border:3px solid rgba(255,255,255,.08);background:rgba(255,255,255,.1);box-shadow:0 5px 0 rgba(0,0,0,.25)}
+.panel .gamebtn .gameart{aspect-ratio:16/9;border-bottom:3px solid rgba(0,0,0,.15)}
+.gamebtn b,.gamebtn span,.gamebtn small{padding:0 12px}
+.gamebtn b{margin-top:6px;font-size:18px}
+.gamebtn small{padding-bottom:11px}
+.panel .gamebtn.on{border-color:var(--gold);background:rgba(245,197,66,.2);box-shadow:0 0 0 3px rgba(245,197,66,.35),0 5px 0 rgba(0,0,0,.25)}
+.gamebtn.on::after{content:"✓";position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:50%;background:var(--gold);color:#2a2000;
+  display:flex;align-items:center;justify-content:center;font-weight:900;font-size:17px;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+
+/* home screens */
+.wrap.home{max-width:1000px;padding:20px 18px 40px}
+.hero{display:flex;align-items:center;gap:16px;margin:6px 0 4px}
+.hero .logo{width:76px;height:76px;flex:none;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))}
+.hero h1{font-size:clamp(34px,7vw,52px);line-height:1;margin:0;text-shadow:0 3px 0 rgba(0,0,0,.25)}
+.hero p{margin:5px 0 0;opacity:.88;font-weight:700}
+.hero .back{margin-left:auto;align-self:flex-start}
+.homegrid{display:grid;gap:4px 22px;grid-template-columns:1fr}
+@media (min-width:820px){ .homegrid{grid-template-columns:minmax(300px,360px) 1fr;align-items:start} }
+.sect{margin:18px 2px 10px;font-size:20px;display:flex;align-items:center;gap:8px}
+.homegrid .panel{margin-top:14px}
+.hub{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(185px,1fr))}
+.wrap .hubtile{display:flex;flex-direction:column;padding:0;overflow:hidden;text-align:left;text-decoration:none;border-radius:20px;
+  background:#fff;color:var(--ink2);border:0;box-shadow:0 6px 0 rgba(0,0,0,.25),var(--soft);transition:transform .1s,box-shadow .1s}
+.wrap .hubtile:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.hubtile .ht{padding:12px 15px 15px;display:flex;flex-direction:column;flex:1}
+.hubtile b{font-size:22px}
+.hubtile span{display:block;margin:3px 0 12px;font-size:14px;color:#596079;font-weight:700;line-height:1.35}
+.hubtile .go{margin-top:auto;align-self:flex-start;background:var(--gold);color:#2a2000;padding:8px 16px;border-radius:999px;font-weight:900;font-size:15px;box-shadow:0 3px 0 rgba(0,0,0,.2)}
+.hubtile.soon{opacity:.55;pointer-events:none}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
+.thumbs div{background:rgba(255,255,255,.1);border-radius:12px;overflow:hidden;font-size:13px;font-weight:800;text-align:center}
+.thumbs div span{display:block;padding:5px 4px 7px}
+.howto{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.howto div{flex:1 1 200px;background:rgba(0,0,0,.18);border-radius:14px;padding:10px 14px;font-size:14px;font-weight:700;opacity:.92}
+.howto b{color:var(--gold)}
+
+/* solitaire picker */
+.pickgame{display:flex;gap:12px;align-items:flex-start;margin:4px 0 12px;padding:10px;border-radius:14px;background:rgba(255,255,255,.06)}
+.pickgame .gameart{width:96px;flex:none;border-radius:10px}
+.pickgame>div{flex:1;min-width:0}
+.pname{font-size:19px;margin:0 0 6px}
+.pickgame .pick{margin-bottom:0;flex-direction:row;flex-wrap:wrap}
+.pickgame .pick button{flex:1 1 130px}
+@media (max-width:500px){ .pickgame .gameart{width:64px} }
+@media (min-width:600px){ .wrap .hubtile.wide{display:grid;grid-template-columns:52% 1fr} .hubtile.wide .gameart{height:100%;aspect-ratio:auto;min-height:190px} .hubtile.wide .ht{padding:20px} }

@@ -130,6 +130,8 @@
   .coord{position:absolute;font-size:calc(var(--bs)/55);font-weight:800;color:rgba(0,0,0,.5)}
   .capt{font-size:26px;min-height:30px;letter-spacing:-2px}
 </style>
+<link rel="stylesheet" href="theme.css">
+<script src="art.js"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -648,20 +650,31 @@ function rulesTab(){
 }
 function renderHome(){
   const pre=(new URLSearchParams(location.search).get('room')||'').toUpperCase();
-  $app.innerHTML=`<div class="wrap"><div class="row" style="justify-content:space-between"><h1>🎲 Board Games</h1><a href="index.html"><button class="ghost">← Cards</button></a></div>
-    <div class="panel"><h2>Join as a player</h2>
-      <input id="name" placeholder="Your name" maxlength="14" value="${esc(LS.get('rummyName',''))}">
-      <input id="code" placeholder="Room code (4 letters)" maxlength="4" autocapitalize="characters" value="${esc(pre)}">
-      <button class="big" data-act="join">Join game</button></div>
-    <div class="panel"><h2>The board</h2><p class="muted">Open this on the tablet in the middle of the table – it becomes the game board.</p>
-      <button class="big alt" data-act="create">Create board</button></div></div>`;
+  $app.innerHTML=`<div class="wrap home">
+    <header class="hero">${rnLogo()}<div><h1>Board Games</h1><p>The tablet is the board, phones are your controllers</p></div><a class="back" href="index.html"><button class="ghost">← Home</button></a></header>
+    <div class="homegrid">
+      <div>
+        <div class="panel"><h2>📱 Join a game</h2>
+          <p class="muted">On your phone: type your name and the 4-letter code shown on the tablet.</p>
+          <input id="name" placeholder="Your name" maxlength="14" value="${esc(LS.get('rummyName',''))}">
+          <input id="code" placeholder="Room code (4 letters)" maxlength="4" autocapitalize="characters" value="${esc(pre)}">
+          <button class="big" data-act="join">Join game</button></div>
+      </div>
+      <div>
+        <h2 class="sect">🎲 Start on the tablet</h2>
+        <div class="hub"><button class="hubtile wide" data-act="create">${gameArt('hub_board')}<div class="ht"><b>Create board</b><span>Open this on the tablet in the middle of the table. You choose the game next.</span><div class="go">Create board</div></div></button></div>
+        <h2 class="sect">In the box</h2>
+        <div class="thumbs">${Object.entries(GAMES).map(([k,x])=>`<div>${gameArt(k,'_board')}<span>${x.name}</span></div>`).join('')}</div>
+      </div>
+    </div>
+  </div>`;
 }
 function bsize(extra=0){ return Math.max(260,Math.min(window.innerWidth-(window.innerWidth>900?400:40), window.innerHeight-240-extra, 760)); }
 
 function lobbyHTML(r){
   const g=GAMES[r.game], n=r.order.length, ok=n>=g.min&&n<=g.max;
   return `<div class="panel"><h2>Choose a game</h2>
-    <div class="games">${Object.entries(GAMES).map(([k,x])=>`<button class="gamebtn ${r.game===k?'on':''}" data-act="cfg" data-g="${k}"><b>${x.name}</b><span>${x.blurb}</span><small>${x.min===x.max?x.min:x.min+'–'+x.max} players</small></button>`).join('')}</div></div>
+    <div class="games">${Object.entries(GAMES).map(([k,x])=>`<button class="gamebtn ${r.game===k?'on':''}" data-act="cfg" data-g="${k}">${gameArt(k,'_board')}<b>${x.name}</b><span>${x.blurb}</span><small>${x.min===x.max?x.min:x.min+'–'+x.max} players</small></button>`).join('')}</div></div>
     <div class="panel" style="text-align:center"><p>On each phone open <b>${esc(location.host+location.pathname)}</b> and enter code <b style="color:var(--gold);font-size:26px;letter-spacing:3px">${code}</b></p>
     <button style="min-width:260px;font-size:19px;padding:15px" data-act="start" ${ok?'':'disabled'}>Start ${esc(g.name)}</button>
     ${ok?'':`<p class="muted">${g.name} needs ${g.min===g.max?g.min:g.min+'–'+g.max} players (you have ${n}).</p>`}</div>`;

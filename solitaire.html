@@ -65,10 +65,12 @@
   .cbact{display:flex;gap:8px}
   .cbact button{flex:1;padding:12px;font-size:16px}
 </style>
+<link rel="stylesheet" href="theme.css">
+<script src="art.js"></script>
 </head>
 <body>
 <div class="top">
-  <a href="index.html"><button>← Rummy</button></a>
+  <a href="index.html"><button>← Home</button></a>
   <div class="title" id="title">Solitaire</div>
   <span class="stats" id="stats"></span>
   <button id="undo">Undo</button>
@@ -381,7 +383,7 @@ $('finish').onclick=finish;
 $('newbtn').onclick=()=>showPicker();
 function showPicker(){
   $('modal').innerHTML=`<div class="modal" id="pk"><div class="box"><h2>Solitaire</h2>
-    ${Object.entries(GAMES).map(([k,g])=>`<div style="font-weight:800;margin:6px 0">${g.name}</div><div class="pick">${g.variants.map(([v,l,d])=>`<button data-g="${k}" data-v="${v}">${l}<small>${d}</small></button>`).join('')}</div>`).join('')}
+    ${Object.entries(GAMES).map(([k,g])=>`<div class="pickgame">${gameArt(k,'_cards')}<div><div class="pname">${g.name}</div><div class="pick">${g.variants.map(([v,l,d])=>`<button data-g="${k}" data-v="${v}">${l}<small>${d}</small></button>`).join('')}</div></div></div>`).join('')}
     <p style="font-size:13px;opacity:.8">Tap a card to pick it up, then tap where it should go. Tap the same card twice to send it to the best spot automatically.</p>
     ${S?`<details><summary style="cursor:pointer">How to play ${GAMES[S.game].name}</summary><p style="font-size:14px">${RULES[S.game]}</p></details>`:''}
     ${S&&!S.won?'<button style="width:100%;margin-top:10px" data-close="1">Keep playing this game</button>':''}</div></div>`;
