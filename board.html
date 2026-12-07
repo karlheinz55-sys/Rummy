@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2b2350">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Board Games – Rummy Night</title>
+<style>
+  :root{--bg1:#3a2f6b;--bg2:#1e1840;--gold:#f5c542;--panel:rgba(0,0,0,.25)}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;background:radial-gradient(ellipse at center,var(--bg1),var(--bg2));background-attachment:fixed;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+  button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:12px 16px;font-weight:700;background:var(--gold);color:#2a2000}
+  button.ghost{background:rgba(255,255,255,.13);color:#fff}
+  button.alt{background:#fff;color:#2b2350}
+  button:disabled{opacity:.4}
+  a{color:#fff}
+  input{font:inherit;width:100%;padding:12px 14px;border-radius:12px;border:0;margin:6px 0;font-size:18px;color:#111;user-select:text;-webkit-user-select:text}
+  h1{margin:.2em 0;font-size:32px} h2{margin:.2em 0 .4em;font-size:20px}
+  .wrap{max-width:520px;margin:0 auto;padding:18px}
+  .panel{background:var(--panel);border-radius:18px;padding:16px;margin:14px 0}
+  .big{width:100%;font-size:19px;padding:15px;margin-top:6px}
+  .muted{opacity:.75;font-size:14px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center}
+  #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(160px);background:#222;padding:14px 20px;border-radius:14px;transition:transform .25s;z-index:99;max-width:90vw;text-align:center;font-size:18px}
+  #toast.show{transform:translateX(-50%) translateY(0)}
+  .rulestab{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:60;writing-mode:vertical-rl;padding:16px 9px;border-radius:12px 0 0 12px;font-size:15px}
+  .rulestab.open{right:min(420px,86vw)}
+  .drawer{position:fixed;right:0;top:0;bottom:0;width:min(420px,86vw);background:#241d4a;z-index:59;overflow:auto;padding:18px;box-shadow:-6px 0 20px rgba(0,0,0,.45);line-height:1.45;font-size:15px}
+  .drawer li{margin:7px 0}
+
+  .table{min-height:100vh;display:flex;flex-direction:column;padding:12px 16px;gap:10px}
+  .tophead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+  .code{font-size:18px;background:var(--panel);padding:8px 14px;border-radius:12px}
+  .code b{font-size:26px;letter-spacing:4px;color:var(--gold)}
+  .players{display:flex;gap:8px;flex-wrap:wrap}
+  .pchip{background:var(--panel);border-radius:14px;padding:8px 12px;border:3px solid transparent;display:flex;align-items:center;gap:8px}
+  .pchip.turn{border-color:var(--gold)}
+  .dot{width:18px;height:18px;border-radius:50%;border:2px solid #fff;flex:0 0 auto}
+  .turnbar{text-align:center;font-size:22px;font-weight:800;padding:8px;border-radius:14px;background:rgba(245,197,66,.16)}
+  .turnbar small{display:block;font-size:15px;font-weight:600;opacity:.85}
+  .stage{display:flex;gap:18px;justify-content:center;align-items:flex-start;flex-wrap:wrap}
+  .side{display:flex;flex-direction:column;gap:10px;align-items:center;min-width:150px}
+  .die{font-size:110px;line-height:1;background:#fff;color:#222;border-radius:18px;width:120px;height:120px;display:flex;align-items:center;justify-content:center}
+  .die.small{font-size:60px;width:66px;height:66px;border-radius:12px}
+  .log{font-size:15px;background:var(--panel);border-radius:12px;padding:8px 12px;max-height:110px;overflow:auto;width:100%;max-width:340px}
+  .log div:last-child{font-weight:700}
+  .banner{background:var(--gold);color:#2a2000;border-radius:16px;padding:16px;text-align:center}
+  .games{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+  .gamebtn{background:rgba(255,255,255,.1);color:#fff;text-align:left;display:flex;flex-direction:column;gap:4px;border:3px solid transparent;font-weight:600}
+  .gamebtn b{font-size:18px} .gamebtn span{font-size:13px;opacity:.85} .gamebtn small{font-size:12px;opacity:.7}
+  .gamebtn.on{border-color:var(--gold);background:rgba(245,197,66,.2)}
+  .glow{box-shadow:0 0 0 4px var(--gold),0 0 18px rgba(245,197,66,.7)!important;animation:pulse 1.1s infinite}
+  @keyframes pulse{50%{box-shadow:0 0 0 2px var(--gold),0 0 4px rgba(245,197,66,.2)}}
+
+  /* boards */
+  .bwrap{position:relative;width:var(--bs);height:var(--bs);flex:0 0 auto}
+  .sgrid{display:grid;grid-template-columns:repeat(10,1fr);width:100%;height:100%;border-radius:10px;overflow:hidden;border:3px solid #fff}
+  .sgrid div{display:flex;align-items:flex-start;justify-content:flex-start;padding:2px 4px;font-size:calc(var(--bs)/50);font-weight:700;color:rgba(0,0,0,.55)}
+  .overlay{position:absolute;inset:0;pointer-events:none}
+  .tok{position:absolute;width:calc(var(--bs)/22);height:calc(var(--bs)/22);border-radius:50%;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.5);transform:translate(-50%,-50%);transition:left .4s,top .4s}
+  .lgrid{display:grid;grid-template-columns:repeat(15,1fr);grid-template-rows:repeat(15,1fr);width:100%;height:100%;border:3px solid #fff;border-radius:8px;overflow:hidden;background:#fff}
+  .lgrid div{border:1px solid rgba(0,0,0,.12);display:flex;align-items:center;justify-content:center;color:rgba(0,0,0,.45);font-size:calc(var(--bs)/32)}
+  .ltok{position:absolute;width:calc(var(--bs)/19);height:calc(var(--bs)/19);border-radius:50%;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.6);transform:translate(-50%,-50%);transition:left .35s,top .35s;pointer-events:auto}
+  .ltok.can{box-shadow:0 0 0 4px var(--gold),0 0 14px #fff;animation:pulse 1s infinite;cursor:pointer;z-index:3}
+  .c4{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;background:#2453c9;padding:12px;border-radius:16px;width:var(--bs)}
+  .c4col{display:grid;grid-template-rows:repeat(6,1fr);gap:8px;border-radius:12px;padding:2px}
+  .c4col.can:hover,.c4col.can:active{background:rgba(255,255,255,.18)}
+  .hole{aspect-ratio:1;border-radius:50%;background:#14214a;box-shadow:inset 0 3px 6px rgba(0,0,0,.6)}
+  .dgrid{display:grid;grid-template-columns:repeat(8,1fr);width:var(--bs);height:var(--bs);border:6px solid #5b3a1e;border-radius:6px}
+  .dgrid div{display:flex;align-items:center;justify-content:center;position:relative}
+  .dgrid .lt{background:#f0d9b5} .dgrid .dk{background:#7d5a3a}
+  .dgrid .tgt::after{content:"";width:34%;height:34%;border-radius:50%;background:rgba(245,197,66,.85)}
+  .man{width:78%;height:78%;border-radius:50%;box-shadow:inset 0 -4px 0 rgba(0,0,0,.3),0 3px 6px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;font-size:calc(var(--bs)/16);color:var(--gold)}
+  .man.r{background:#d12d2d} .man.w{background:#f4f1e8;color:#b8860b}
+  .man.pick{box-shadow:0 0 0 4px var(--gold),0 0 14px #fff}
+  .bsgrid{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;background:#0b3a66;padding:4px;border-radius:10px;width:var(--gs)}
+  .bsgrid div{aspect-ratio:1;background:#1d6fb8;border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:calc(var(--gs)/16);font-weight:900}
+  .bsgrid .ship{background:#8a96a6} .bsgrid .hit{background:#d12d2d} .bsgrid .miss::after{content:"•";color:#fff}
+  .bsgrid .sunk{background:#4a0d0d}
+  .bsgrid.target div{cursor:pointer}
+  .bsgrid.target.can{box-shadow:0 0 0 4px var(--gold)}
+
+  .phone{min-height:100vh;display:flex;flex-direction:column;padding:12px;gap:12px}
+  .status{border-radius:14px;padding:14px;text-align:center;font-weight:800;background:var(--panel);font-size:18px}
+  .status.mine{background:var(--gold);color:#2a2000}
+  .status small{display:block;font-weight:600;font-size:14px;margin-top:4px;opacity:.85}
+  .rollbtn{font-size:30px;padding:30px;border-radius:24px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast"></div>
+<script type="module">
+const FIREBASE_CONFIG={apiKey:"AIzaSyCky8WgwfPWjrq762Ul3JHNoiqTAPXzRxo",authDomain:"rummy-3c052.firebaseapp.com",
+  databaseURL:"https://rummy-3c052-default-rtdb.europe-west1.firebasedatabase.app",projectId:"rummy-3c052",
+  storageBucket:"rummy-3c052.firebasestorage.app",messagingSenderId:"1023943535555",appId:"1:1023943535555:web:6b5c2634f49eee64dceb76"};
+
+// LOGIC-START
+const GAMES={
+  snakes:{name:'Snakes & Ladders',blurb:'Roll on your phone, climb ladders, dodge snakes. First to 100.',min:2,max:4},
+  ludo:{name:'Ludo',blurb:'Roll a 6 to get out, race your 4 tokens home, knock others back.',min:2,max:4},
+  connect4:{name:'Connect Four',blurb:'Drop discs – get 4 in a row.',min:2,max:2},
+  draughts:{name:'Draughts',blurb:'Classic checkers. Jumps are compulsory.',min:2,max:2},
+  battleships:{name:'Battleships',blurb:'Your fleet is hidden on your phone. Fire on the tablet.',min:2,max:2}
+};
+const COLORS=['#e23b3b','#2fae4e','#f2c230','#2f74e0'];
+const CNAMES=['Red','Green','Yellow','Blue'];
+const roll6=()=>1+Math.floor(Math.random()*6);
+const JUMPS={1:38,4:14,9:31,21:42,28:84,36:44,51:67,71:91,80:100,16:6,47:26,49:11,56:53,62:19,64:60,87:24,93:73,95:75,98:78};
+// Ludo
+const LOOP=(()=>{const L=[];
+  for(let c=1;c<=5;c++)L.push([c,6]); for(let r=5;r>=0;r--)L.push([6,r]); L.push([7,0]);
+  for(let r=0;r<=5;r++)L.push([8,r]); for(let c=9;c<=14;c++)L.push([c,6]); L.push([14,7]);
+  for(let c=14;c>=9;c--)L.push([c,8]); for(let r=9;r<=14;r++)L.push([8,r]); L.push([7,14]);
+  for(let r=14;r>=9;r--)L.push([6,r]); for(let c=5;c>=0;c--)L.push([c,8]); L.push([0,7]); L.push([0,6]); return L;})();
+const SAFE=new Set([0,8,13,21,26,34,39,47]);
+const HOMECOL=[k=>[1+k,7],k=>[7,1+k],k=>[13-k,7],k=>[7,13-k]];
+const BASE=[[0,0],[9,0],[9,9],[0,9]];
+const FINISH=[[6.5,7],[7,6.5],[7.5,7],[7,7.5]];
+const ludoAbs=(seat,rel)=>(seat*13+rel)%52;
+// Battleships
+const FLEET=[['Carrier',5],['Battleship',4],['Cruiser',3],['Submarine',3],['Destroyer',2]];
+function randomFleet(){
+  for(;;){ const used=new Set(), ships=[]; let ok=true;
+    for(const [n,len] of FLEET){ let placed=false;
+      for(let t=0;t<200&&!placed;t++){ const h=Math.random()<.5, r=Math.floor(Math.random()*(h?10:11-len)), c=Math.floor(Math.random()*(h?11-len:10));
+        const cells=Array.from({length:len},(_,i)=>h?r*10+c+i:(r+i)*10+c);
+        if(cells.every(x=>!used.has(x))){ cells.forEach(x=>used.add(x)); ships.push({n,cells,sunk:false}); placed=true; } }
+      if(!placed){ok=false;break;} }
+    if(ok) return ships; }
+}
+// Draughts: board string of 64 chars. r/R red (moves up), w/W white (moves down)
+function dInit(){ let b=''; for(let i=0;i<64;i++){ const r=Math.floor(i/8),c=i%8,dark=(r+c)%2===1; b+=!dark?'.':r<3?'w':r>4?'r':'.'; } return b; }
+const own=(ch,side)=>ch!=='.'&&ch.toLowerCase()===side;
+function dMoves(b,side,only=-1){
+  const caps=[], steps=[];
+  for(let i=0;i<64;i++){ if(only>=0&&i!==only) continue; const ch=b[i]; if(!own(ch,side)) continue;
+    const king=ch===ch.toUpperCase(), r=Math.floor(i/8), c=i%8;
+    const dirs=king?[[-1,-1],[-1,1],[1,-1],[1,1]]:side==='r'?[[-1,-1],[-1,1]]:[[1,-1],[1,1]];
+    for(const [dr,dc] of dirs){
+      const r1=r+dr,c1=c+dc,r2=r+2*dr,c2=c+2*dc;
+      if(r1<0||r1>7||c1<0||c1>7) continue;
+      const m=r1*8+c1;
+      if(b[m]==='.') steps.push([i,m,-1]);
+      else if(!own(b[m],side)&&r2>=0&&r2<=7&&c2>=0&&c2<=7&&b[r2*8+c2]==='.') caps.push([i,r2*8+c2,m]);
+    } }
+  return caps.length?caps:(only>=0?[]:steps);
+}
+const setCh=(b,i,ch)=>b.slice(0,i)+ch+b.slice(i+1);
+function c4win(g,p){
+  const at=(c,r)=>c>=0&&c<7&&r>=0&&r<6?g[r*7+c]:'';
+  for(let r=0;r<6;r++)for(let c=0;c<7;c++){ if(at(c,r)!==p) continue;
+    for(const [dc,dr] of [[1,0],[0,1],[1,1],[1,-1]]){ let k=1; while(k<4&&at(c+dc*k,r+dr*k)===p)k++; if(k===4) return [0,1,2,3].map(j=>(r+dr*j)*7+c+dc*j); } }
+  return null;
+}
+
+function norm(r){
+  if(!r) return r;
+  r.game=GAMES[r.game]?r.game:'snakes';
+  r.players=r.players||{}; r.order=(r.order||[]).filter(p=>r.players[p]);
+  r.log=r.log||[]; r.s=r.s||{};
+  return r;
+}
+const nameOf=(r,p)=>(r.players[p]&&r.players[p].name)||'?';
+function addLog(r,m){r.log=[...r.log,m].slice(-8);}
+function seatOf(r,p){ const i=r.order.indexOf(p); return r.game==='ludo'&&r.order.length===2?i*2:i; }
+const colorOf=(r,p)=>COLORS[seatOf(r,p)]||'#999';
+function nextTurn(r){ r.turn=(r.turn+1)%r.order.length; }
+function win(r,p,msg){ r.status='over'; r.winner=p; r.players[p].wins=(r.players[p].wins||0)+1; addLog(r,msg||`🏆 ${nameOf(r,p)} wins!`); }
+
+function init(r){
+  const g=GAMES[r.game], n=r.order.length;
+  if(n<g.min||n>g.max) throw new Error(`${g.name} needs ${g.min===g.max?g.min:g.min+'–'+g.max} players`);
+  r.status='playing'; r.winner=null; r.log=[]; r.turn=0; r.s={};
+  const s=r.s;
+  if(r.game==='snakes'){ s.pos={}; r.order.forEach(p=>s.pos[p]=0); }
+  if(r.game==='ludo'){ s.tok={}; r.order.forEach(p=>s.tok[p]=[-1,-1,-1,-1]); s.phase='roll'; }
+  if(r.game==='connect4'){ s.g='.'.repeat(42); }
+  if(r.game==='draughts'){ s.b=dInit(); s.lock=-1; }
+  if(r.game==='battleships'){ s.ships={}; s.shots={}; s.ready={}; r.order.forEach(p=>{s.ships[p]=randomFleet(); s.shots[p]='.'.repeat(100); s.ready[p]=false;}); s.phase='setup'; }
+  addLog(r,`${g.name} started. ${nameOf(r,r.order[0])} goes first.`);
+}
+
+function ludoCan(r,p,t,d){ const pos=r.s.tok[p][t]; return pos===-1?d===6:pos+d<=56; }
+function ludoMove(r,p,t){
+  const s=r.s, d=s.dice, seat=seatOf(r,p), me=nameOf(r,p);
+  const pos=s.tok[p][t], np=pos===-1?0:pos+d; let cap=false;
+  s.tok[p][t]=np;
+  if(np<=50){ const abs=ludoAbs(seat,np);
+    if(!SAFE.has(abs)) r.order.forEach(q=>{ if(q===p) return; s.tok[q]=s.tok[q].map(x=>{ if(x>=0&&x<=50&&ludoAbs(seatOf(r,q),x)===abs){cap=true; addLog(r,`💥 ${me} knocked ${nameOf(r,q)} back to base!`); return -1;} return x; }); });
+  }
+  if(np===56) addLog(r,`🏠 ${me} got a token home!`);
+  if(s.tok[p].every(x=>x===56)){ win(r,p); return; }
+  if(d===6||cap||np===56){ s.phase='roll'; addLog(r,`${me} rolls again!`); }
+  else { s.phase='roll'; nextTurn(r); }
+}
+
+function apply(r,pid,a){
+  const g=GAMES[r.game];
+  switch(a.type){
+    case 'join':
+      if(r.players[pid]){ r.players[pid].name=a.name; return r; }
+      if(r.status!=='lobby') throw new Error('Game in progress – ask the board to finish it first');
+      if(r.order.length>=4) throw new Error('Board is full (4 players max)');
+      r.players[pid]={name:a.name,wins:0}; r.order.push(pid); return r;
+    case 'kick': if(r.status!=='lobby') throw new Error('Only in the lobby'); delete r.players[a.pid]; r.order=r.order.filter(p=>p!==a.pid); return r;
+    case 'leave': if(r.status!=='lobby') throw new Error("You can't leave mid-game"); delete r.players[pid]; r.order=r.order.filter(p=>p!==pid); return r;
+    case 'config': if(r.status==='playing') throw new Error('Finish this game first'); r.game=a.game; r.status='lobby'; return r;
+    case 'start': init(r); return r;
+    case 'lobby': r.status='lobby'; r.s={}; r.log=[]; return r;
+    case 'bsShuffle':
+      if(r.s.phase!=='setup'||r.s.ready[pid]) throw new Error('Fleet already locked in');
+      r.s.ships[pid]=randomFleet(); return r;
+    case 'bsReady':
+      if(r.s.phase!=='setup') throw new Error('Already playing');
+      r.s.ready[pid]=true; addLog(r,`⚓ ${nameOf(r,pid)} is ready.`);
+      if(r.order.every(p=>r.s.ready[p])){ r.s.phase='play'; r.turn=0; addLog(r,`All fleets ready – ${nameOf(r,r.order[0])} fires first!`); }
+      return r;
+    case 'resign':
+      if(r.status!=='playing') throw new Error('No game in progress');
+      { const other=r.order.find(p=>p!==pid); addLog(r,`${nameOf(r,pid)} resigned.`); if(r.order.length===2) win(r,other); else { r.status='over'; r.winner=null; } }
+      return r;
+  }
+  if(r.status!=='playing') throw new Error('No game in progress');
+  if(r.order[r.turn]!==pid) throw new Error(`It's ${nameOf(r,r.order[r.turn])}'s turn`);
+  const s=r.s, me=nameOf(r,pid);
+  switch(a.type){
+    case 'roll':{
+      if(r.game==='snakes'){
+        const d=roll6(), from=s.pos[pid]; let to=from+d;
+        if(to>100) to=100-(to-100);
+        s.dice=d; let msg=`${me} rolled ${d}: ${from}→${to}`;
+        if(JUMPS[to]){ const j=JUMPS[to]; msg+=j>to?` – 🪜 ladder up to ${j}!`:` – 🐍 snake down to ${j}!`; to=j; }
+        s.pos[pid]=to; addLog(r,msg);
+        if(to===100){ win(r,pid); return r; }
+        if(d===6) addLog(r,`Rolled a 6 – ${me} goes again!`); else nextTurn(r);
+        return r;
+      }
+      if(r.game==='ludo'){
+        if(s.phase!=='roll') throw new Error('Move a token on the board first');
+        const d=roll6(); s.dice=d; s.roller=pid;
+        const can=[0,1,2,3].filter(t=>ludoCan(r,pid,t,d));
+        addLog(r,`${me} rolled ${d}.`);
+        if(!can.length){ addLog(r,`No move for ${me}.`); nextTurn(r); return r; }
+        const distinct=new Set(can.map(t=>s.tok[pid][t]));
+        if(distinct.size===1){ ludoMove(r,pid,can[0]); return r; }
+        s.phase='move'; return r;
+      }
+      throw new Error('No dice in this game');
+    }
+    case 'ludo':{
+      if(s.phase!=='move') throw new Error(`${me}: roll the dice on your phone first`);
+      if(!ludoCan(r,pid,a.t,s.dice)) throw new Error("That token can't move");
+      ludoMove(r,pid,a.t); return r;
+    }
+    case 'drop':{
+      const col=a.col; let row=-1;
+      for(let rr=5;rr>=0;rr--) if(s.g[rr*7+col]==='.'){row=rr;break;}
+      if(row<0) throw new Error('That column is full');
+      const mark=String(r.turn); s.g=setCh(s.g,row*7+col,mark);
+      const line=c4win(s.g,mark);
+      if(line){ s.line=line; win(r,pid); return r; }
+      if(!s.g.includes('.')){ r.status='over'; r.winner=null; addLog(r,"It's a draw!"); return r; }
+      nextTurn(r); return r;
+    }
+    case 'dmove':{
+      const side=r.turn===0?'r':'w';
+      const legal=dMoves(s.b,side,s.lock);
+      const mv=legal.find(m=>m[0]===a.from&&m[1]===a.to);
+      if(!mv) throw new Error(legal.length&&legal[0][2]>=0?'You must jump! Captures are compulsory.':"Can't move there");
+      let ch=s.b[a.from]; s.b=setCh(setCh(s.b,a.from,'.'),a.to,ch);
+      if(mv[2]>=0) s.b=setCh(s.b,mv[2],'.');
+      const row=Math.floor(a.to/8); let kinged=false;
+      if(ch==='r'&&row===0){ s.b=setCh(s.b,a.to,'R'); kinged=true; addLog(r,`👑 ${me} got a king!`); }
+      if(ch==='w'&&row===7){ s.b=setCh(s.b,a.to,'W'); kinged=true; addLog(r,`👑 ${me} got a king!`); }
+      if(mv[2]>=0&&!kinged&&dMoves(s.b,side,a.to).some(m=>m[2]>=0)){ s.lock=a.to; addLog(r,`${me} jumped – and must jump again!`); return r; }
+      s.lock=-1; nextTurn(r);
+      const opp=r.turn===0?'r':'w';
+      if(!dMoves(s.b,opp).length){ win(r,pid); }
+      return r;
+    }
+    case 'fire':{
+      if(s.phase!=='play') throw new Error('Waiting for both fleets to be ready');
+      const opp=r.order.find(p=>p!==pid), cell=a.cell;
+      if(s.shots[pid][cell]!=='.') throw new Error('Already fired there');
+      const ship=s.ships[opp].find(sh=>sh.cells.includes(cell));
+      s.shots[pid]=setCh(s.shots[pid],cell,ship?'x':'o');
+      const label=String.fromCharCode(65+Math.floor(cell/10))+(cell%10+1);
+      if(ship){
+        const sunk=ship.cells.every(c=>s.shots[pid][c]==='x');
+        if(sunk){ ship.sunk=true; addLog(r,`💥 ${label}: ${me} SANK ${nameOf(r,opp)}'s ${ship.n}!`); }
+        else addLog(r,`💥 ${label}: HIT!`);
+        s.last={by:pid,cell,hit:true};
+        if(s.ships[opp].every(sh=>sh.sunk)){ win(r,pid,`🏆 ${me} sank the whole fleet!`); return r; }
+      } else { addLog(r,`🌊 ${label}: miss.`); s.last={by:pid,cell,hit:false}; }
+      nextTurn(r); return r;
+    }
+  }
+  throw new Error('Unknown move');
+}
+// LOGIC-END
+
+const RULES={
+  snakes:['Everyone starts off the board. On your turn, tap <b>Roll</b> on your phone – your token moves on the tablet.','Land at the bottom of a 🪜 <b>ladder</b>: climb up. Land on a 🐍 <b>snake\'s head</b>: slide down.','Roll a <b>6</b> and you go again.','You must land exactly on <b>100</b> – if you roll too much you bounce back.','First to 100 wins!'],
+  ludo:['Each player has 4 tokens in their corner base.','Tap <b>Roll</b> on your phone. You need a <b>6</b> to bring a token out.','Then tap the <b>glowing token</b> on the tablet that you want to move. (If there\'s only one choice it moves by itself.)','Go once around the board and up your coloured lane into the middle.','Land on another player\'s token to <b>knock it back</b> to base – except on the ★ star and coloured start squares, which are safe.','Roll a 6, knock someone out, or get a token home: <b>roll again</b>.','You need the exact number to get home. First to get all 4 home wins.'],
+  connect4:['2 players, Red and Yellow.','On your turn, tap a <b>column</b> on the tablet to drop your disc.','First to get <b>4 in a row</b> – across, up or diagonal – wins.'],
+  draughts:['Red goes first and moves up the board. White moves down.','Tap one of your pieces on the tablet, then tap a <b>gold dot</b> to move there.','Pieces move one square diagonally forward. Jump over an opponent\'s piece to capture it.','<b>Jumping is compulsory</b> – if you can jump, you must. Keep jumping with the same piece if you can.','Reach the far side to become a 👑 <b>king</b> – kings move forwards and backwards.','Win by capturing all your opponent\'s pieces or leaving them with no moves.'],
+  battleships:['Your fleet is on <b>your phone</b> – keep it hidden! Tap <b>Shuffle</b> until you like the layout, then <b>Ready</b>.','Fleet: Carrier 5, Battleship 4, Cruiser 3, Submarine 3, Destroyer 2.','On your turn, tap a square on the <b>other player\'s grid</b> on the tablet to fire.','Red = hit, dot = miss. Sunk ships turn dark red.','Sink the whole enemy fleet to win.']
+};
+
+/* ---------------- app ---------------- */
+const $app=document.getElementById('app'), toastEl=document.getElementById('toast');
+function toast(m){toastEl.textContent=m;toastEl.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>toastEl.classList.remove('show'),3000);}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch{return d;}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch{}},del(k){try{localStorage.removeItem(k);}catch{}}};
+let pid=LS.get('rummyPid',null); if(!pid){pid='p'+Math.random().toString(36).slice(2,10);LS.set('rummyPid',pid);}
+let FB=null,db=null,roomRef=null,unsub=null,room=null,code=null,role=null,showRules=false,wasMyTurn=false,dPick=-1;
+const DICE=['','⚀','⚁','⚂','⚃','⚄','⚅'];
+
+async function initFirebase(){
+  const appMod=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
+  FB=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js');
+  db=FB.getDatabase(appMod.initializeApp(FIREBASE_CONFIG));
+}
+function connect(c){
+  code=c; roomRef=FB.ref(db,'boards/'+c); if(unsub) unsub();
+  unsub=FB.onValue(roomRef,snap=>{
+    room=norm(snap.val());
+    if(room&&role==='player'){ const mine=room.status==='playing'&&room.order[room.turn]===pid; if(mine&&!wasMyTurn&&navigator.vibrate) try{navigator.vibrate([150,80,150]);}catch{} wasMyTurn=mine; }
+    render();
+  },e=>toast('Database error: '+e.message));
+}
+async function act(a,asTurn=false){
+  let err=null;
+  try{
+    const res=await FB.runTransaction(roomRef,cur=>{ err=null; if(cur===null) return null;
+      try{ const r=norm(structuredClone(cur)); return JSON.parse(JSON.stringify(apply(r,asTurn?r.order[r.turn]:pid,a))); }catch(e){ err=e.message; return; } });
+    if(err){ toast(err); return false; }
+    if(!res.snapshot.exists()){ toast('Room not found'); return false; }
+    return res.committed;
+  }catch(e){ toast('Connection problem: '+e.message); return false; }
+}
+function genCode(){const L='ABCDEFGHJKLMNPQRSTUVWXYZ';let s='';for(let i=0;i<4;i++)s+=L[Math.floor(Math.random()*L.length)];return s;}
+async function keepAwake(){try{ if('wakeLock' in navigator) await navigator.wakeLock.request('screen'); }catch{}}
+
+function rulesTab(){
+  if(!room) return '';
+  if(!showRules) return `<button class="rulestab" data-act="rules">📖 Rules</button>`;
+  return `<button class="rulestab open" data-act="rules">✕ Close</button><div class="drawer"><h2>📖 ${GAMES[room.game].name}</h2><ul>${RULES[room.game].map(x=>`<li>${x}</li>`).join('')}</ul><button class="big ghost" data-act="rules">Close rules</button></div>`;
+}
+function renderHome(){
+  const pre=(new URLSearchParams(location.search).get('room')||'').toUpperCase();
+  $app.innerHTML=`<div class="wrap"><div class="row" style="justify-content:space-between"><h1>🎲 Board Games</h1><a href="index.html"><button class="ghost">← Cards</button></a></div>
+    <div class="panel"><h2>Join as a player</h2>
+      <input id="name" placeholder="Your name" maxlength="14" value="${esc(LS.get('rummyName',''))}">
+      <input id="code" placeholder="Room code (4 letters)" maxlength="4" autocapitalize="characters" value="${esc(pre)}">
+      <button class="big" data-act="join">Join game</button></div>
+    <div class="panel"><h2>The board</h2><p class="muted">Open this on the tablet in the middle of the table – it becomes the game board.</p>
+      <button class="big alt" data-act="create">Create board</button></div></div>`;
+}
+function bsize(extra=0){ return Math.max(260,Math.min(window.innerWidth-(window.innerWidth>900?400:40), window.innerHeight-240-extra, 760)); }
+
+function lobbyHTML(r){
+  const g=GAMES[r.game], n=r.order.length, ok=n>=g.min&&n<=g.max;
+  return `<div class="panel"><h2>Choose a game</h2>
+    <div class="games">${Object.entries(GAMES).map(([k,x])=>`<button class="gamebtn ${r.game===k?'on':''}" data-act="cfg" data-g="${k}"><b>${x.name}</b><span>${x.blurb}</span><small>${x.min===x.max?x.min:x.min+'–'+x.max} players</small></button>`).join('')}</div></div>
+    <div class="panel" style="text-align:center"><p>On each phone open <b>${esc(location.host+location.pathname)}</b> and enter code <b style="color:var(--gold);font-size:26px;letter-spacing:3px">${code}</b></p>
+    <button style="min-width:260px;font-size:19px;padding:15px" data-act="start" ${ok?'':'disabled'}>Start ${esc(g.name)}</button>
+    ${ok?'':`<p class="muted">${g.name} needs ${g.min===g.max?g.min:g.min+'–'+g.max} players (you have ${n}).</p>`}</div>`;
+}
+
+/* --- board views --- */
+function snakesView(r){
+  const bs=bsize(), cell=(n)=>{ const i=n-1, row=Math.floor(i/10), col=row%2===0?i%10:9-i%10; return [col+.5,9-row+.5]; };
+  let cells='';
+  for(let y=0;y<10;y++) for(let x=0;x<10;x++){ const row=9-y, n=row*10+(row%2===0?x:9-x)+1; cells+=`<div style="background:${(x+y)%2?'#fde7b5':'#ffd27a'}">${n}</div>`; }
+  let svg='';
+  Object.entries(JUMPS).forEach(([a,b])=>{ a=+a; const [x1,y1]=cell(a), [x2,y2]=cell(b);
+    if(b>a){ const dx=x2-x1, dy=y2-y1, L=Math.hypot(dx,dy), nx=-dy/L*.18, ny=dx/L*.18; let rungs='';
+      for(let t=.12;t<1;t+=.9/Math.max(2,Math.round(L*1.6))) rungs+=`<line x1="${x1+dx*t+nx}" y1="${y1+dy*t+ny}" x2="${x1+dx*t-nx}" y2="${y1+dy*t-ny}" stroke="#7a4b1d" stroke-width=".07"/>`;
+      svg+=`<line x1="${x1+nx}" y1="${y1+ny}" x2="${x2+nx}" y2="${y2+ny}" stroke="#7a4b1d" stroke-width=".09"/><line x1="${x1-nx}" y1="${y1-ny}" x2="${x2-nx}" y2="${y2-ny}" stroke="#7a4b1d" stroke-width=".09"/>${rungs}`;
+    } else { const mx=(x1+x2)/2+(y2-y1)*.25, my=(y1+y2)/2-(x2-x1)*.25;
+      svg+=`<path d="M${x1} ${y1} Q ${mx+.8} ${my} ${(x1+x2)/2} ${(y1+y2)/2} T ${x2} ${y2}" stroke="#1f8a3a" stroke-width=".22" fill="none" stroke-linecap="round" opacity=".9"/><circle cx="${x1}" cy="${y1}" r=".2" fill="#145c26"/><circle cx="${x1-.07}" cy="${y1-.05}" r=".04" fill="#fff"/><circle cx="${x1+.07}" cy="${y1-.05}" r=".04" fill="#fff"/>`; }
+  });
+  const toks=r.order.map((p,i)=>{ const pos=r.s.pos[p]||0; let [x,y]=pos?cell(pos):[-.6,9.5-i*.7]; x+=pos?((i%2)-.5)*.35:0; y+=pos?(Math.floor(i/2)-.5)*.35:0;
+    return `<div class="tok" style="left:${x*10}%;top:${y*10}%;background:${colorOf(r,p)}"></div>`; }).join('');
+  return `<div class="bwrap" style="--bs:${bs}px;margin-left:30px"><div class="sgrid">${cells}</div><svg class="overlay" viewBox="0 0 10 10">${svg}</svg><div class="overlay">${toks}</div></div>`;
+}
+function ludoView(r){
+  const bs=bsize(), s=r.s, seats=r.order.map(p=>seatOf(r,p));
+  const color=Array.from({length:225},()=>'#fff'), mark={};
+  [0,1,2,3].forEach(k=>{ const [bx,by]=BASE[k]; for(let y=0;y<6;y++)for(let x=0;x<6;x++) color[(by+y)*15+bx+x]=COLORS[k]+(seats.includes(k)?'':'55');
+    for(let j=0;j<5;j++){ const [x,y]=HOMECOL[k](j); color[y*15+x]=COLORS[k]; }
+    const [sx,sy]=LOOP[k*13]; color[sy*15+sx]=COLORS[k]; });
+  [8,21,34,47].forEach(i=>{ const [x,y]=LOOP[i]; mark[y*15+x]='★'; });
+  for(let y=6;y<9;y++)for(let x=6;x<9;x++) color[y*15+x]='#222';
+  const cells=color.map((c,i)=>`<div style="background:${c}">${mark[i]||''}</div>`).join('');
+  const cur=r.order[r.turn], moving=r.status==='playing'&&s.phase==='move';
+  const toks=[];
+  r.order.forEach(p=>{ const seat=seatOf(r,p);
+    s.tok[p].forEach((pos,t)=>{ let x,y;
+      if(pos===-1){ const [bx,by]=BASE[seat]; x=bx+1.5+(t%2)*3; y=by+1.5+Math.floor(t/2)*3; }
+      else if(pos<=50){ [x,y]=LOOP[ludoAbs(seat,pos)]; x+=.5; y+=.5; }
+      else if(pos<=55){ [x,y]=HOMECOL[seat](pos-51); x+=.5; y+=.5; }
+      else { [x,y]=FINISH[seat]; x+=.5+(t-1.5)*.18; y+=.5; }
+      const same=s.tok[p].filter((q,u)=>u<t&&q===pos&&pos>=0&&pos<56).length; x+=same*.15; y-=same*.15;
+      const can=moving&&p===cur&&ludoCan(r,p,t,s.dice);
+      toks.push(`<div class="ltok ${can?'can':''}" ${can?`data-act="ludo" data-t="${t}"`:''} style="left:${x/15*100}%;top:${y/15*100}%;background:${COLORS[seat]}"></div>`);
+    }); });
+  return `<div class="bwrap" style="--bs:${bs}px"><div class="lgrid">${cells}</div><div class="overlay">${toks.join('')}</div></div>`;
+}
+function c4View(r){
+  const bs=Math.min(bsize(),640), g=r.s.g, line=new Set(r.s.line||[]), can=r.status==='playing';
+  let cols='';
+  for(let c=0;c<7;c++){ let holes=''; for(let rr=0;rr<6;rr++){ const v=g[rr*7+c];
+      holes+=`<div class="hole" style="${v!=='.'?`background:${v==='0'?COLORS[0]:COLORS[2]};`:''}${line.has(rr*7+c)?'box-shadow:0 0 0 4px #fff;':''}"></div>`; }
+    cols+=`<div class="c4col ${can?'can':''}" data-act="drop" data-c="${c}">${holes}</div>`; }
+  return `<div class="c4" style="--bs:${bs}px">${cols}</div>`;
+}
+function draughtsView(r){
+  const bs=bsize(), b=r.s.b, side=r.turn===0?'r':'w', playing=r.status==='playing';
+  const legal=playing?dMoves(b,side,r.s.lock):[];
+  if(r.s.lock>=0) dPick=r.s.lock;
+  const tg=new Set(legal.filter(m=>m[0]===dPick).map(m=>m[1])), movable=new Set(legal.map(m=>m[0]));
+  let cells='';
+  for(let i=0;i<64;i++){ const rr=Math.floor(i/8),c=i%8,dark=(rr+c)%2===1, ch=b[i];
+    const piece=ch==='.'?'':`<div class="man ${ch.toLowerCase()} ${i===dPick?'pick':''} ${playing&&movable.has(i)&&dPick<0?'glow':''}">${ch==='R'||ch==='W'?'👑':''}</div>`;
+    cells+=`<div class="${dark?'dk':'lt'} ${tg.has(i)?'tgt':''}" data-act="dsq" data-i="${i}">${piece}</div>`; }
+  return `<div class="dgrid" style="--bs:${bs}px">${cells}</div>`;
+}
+function bsGrid(r,owner,{target=false,showShips=false,gs=300}={}){
+  const shooter=r.order.find(p=>p!==owner), shots=r.s.shots[shooter]||'.'.repeat(100), ships=r.s.ships[owner]||[];
+  const shipAt={}; ships.forEach(sh=>sh.cells.forEach(c=>shipAt[c]=sh));
+  let cells='';
+  for(let i=0;i<100;i++){ const sh=shipAt[i], st=shots[i]; let cls='';
+    if(st==='x') cls=sh&&sh.sunk?'sunk':'hit'; else if(st==='o') cls='miss'; else if(showShips&&sh) cls='ship';
+    if(showShips&&sh&&st==='x') cls=sh.sunk?'sunk':'hit';
+    cells+=`<div class="${cls}" ${target?`data-act="fire" data-i="${i}"`:''}>${st==='x'?'✕':''}</div>`; }
+  return `<div class="bsgrid ${target?'target':''}" style="--gs:${gs}px">${cells}</div>`;
+}
+function bsView(r){
+  const gs=Math.min((window.innerWidth-(window.innerWidth>900?420:60))/2, window.innerHeight-260, 440);
+  const cur=r.order[r.turn], s=r.s;
+  if(s.phase==='setup') return `<div class="panel" style="text-align:center;font-size:20px">⚓ Place your fleets on your phones<br><span class="muted">${r.order.map(p=>`${esc(nameOf(r,p))}: ${s.ready[p]?'ready ✓':'placing…'}`).join(' · ')}</span></div>`;
+  return `<div class="row" style="align-items:flex-start">${r.order.map(p=>{ const isTarget=r.status==='playing'&&p!==cur;
+    const sunk=(s.ships[p]||[]).filter(x=>x.sunk).length;
+    return `<div style="text-align:center"><div style="font-weight:800;margin-bottom:6px">${esc(nameOf(r,p))}'s waters · ${sunk}/5 sunk</div>
+      <div class="${isTarget?'glow':''}" style="border-radius:12px">${bsGrid(r,p,{target:isTarget,gs})}</div>
+      ${isTarget?`<div style="margin-top:6px;color:var(--gold);font-weight:800">${esc(nameOf(r,cur))}: tap here to fire</div>`:''}</div>`; }).join('')}</div>`;
+}
+
+function turnHint(r){
+  const cur=r.order[r.turn], s=r.s;
+  switch(r.game){
+    case 'snakes': return 'Tap Roll on your phone';
+    case 'ludo': return s.phase==='move'?`Rolled ${s.dice} – tap a glowing token`:'Tap Roll on your phone';
+    case 'connect4': return 'Tap a column to drop your disc';
+    case 'draughts': return r.s.lock>=0?'Keep jumping!':'Tap a piece, then a gold dot';
+    case 'battleships': return s.phase==='setup'?'Place fleets on your phones':`Fire at ${esc(nameOf(r,r.order.find(p=>p!==cur)))}'s waters`;
+  }
+  return '';
+}
+function renderTable(){
+  const r=room, g=GAMES[r.game];
+  const chips=r.order.map((p,i)=>`<div class="pchip ${r.status==='playing'&&r.turn===i?'turn':''}"><span class="dot" style="background:${r.game==='connect4'?(i?COLORS[2]:COLORS[0]):r.game==='draughts'?(i?'#f4f1e8':'#d12d2d'):colorOf(r,p)}"></span>
+    <div><b>${esc(nameOf(r,p))}</b><div class="muted">${r.players[p].wins||0} win${r.players[p].wins===1?'':'s'}</div></div>
+    ${r.status==='lobby'?`<button class="ghost" style="padding:4px 8px;font-size:12px" data-act="kick" data-p="${p}">✕</button>`:''}</div>`).join('');
+  let body='';
+  if(r.status==='lobby') body=lobbyHTML(r);
+  else {
+    const cur=r.order[r.turn];
+    const view={snakes:snakesView,ludo:ludoView,connect4:c4View,draughts:draughtsView,battleships:bsView}[r.game](r);
+    const banner=r.status==='over'?`<div class="banner"><h2>${r.winner?`🏆 ${esc(nameOf(r,r.winner))} wins!`:'Game over'}</h2><div class="row"><button class="alt" data-act="start">Play again</button><button class="ghost" style="color:#2a2000;background:rgba(0,0,0,.1)" data-act="lobby">Choose another game</button></div></div>`
+      :`<div class="turnbar"><span class="dot" style="display:inline-block;vertical-align:middle;background:${r.game==='connect4'?(r.turn?COLORS[2]:COLORS[0]):r.game==='draughts'?(r.turn?'#f4f1e8':'#d12d2d'):colorOf(r,cur)}"></span> ${esc(nameOf(r,cur))}'s turn<small>${turnHint(r)}</small></div>`;
+    const dice=(r.game==='snakes'||r.game==='ludo')&&r.s.dice?`<div class="die">${DICE[r.s.dice]}</div>`:'';
+    body=`${banner}<div class="stage">${view}<div class="side">${dice}<div class="log">${r.log.map(l=>`<div>${esc(l)}</div>`).join('')}</div></div></div>`;
+  }
+  $app.innerHTML=`<div class="table"><div class="tophead"><div class="code">Room <b>${code}</b> · ${esc(g.name)}</div>
+    <div class="row"><button class="ghost" data-act="fs">Full screen</button><button class="ghost" data-act="close">Close board</button></div></div>
+    <div class="players">${chips||'<div class="muted">No players yet</div>'}</div>${body}</div>${rulesTab()}`;
+  const lg=$app.querySelector('.log'); if(lg) lg.scrollTop=lg.scrollHeight;
+}
+function renderPlayer(){
+  const r=room, g=GAMES[r.game];
+  if(!r.players[pid]){ $app.innerHTML=`<div class="wrap"><div class="panel"><h2>You're not on this board</h2><button class="big" data-act="home">Back</button></div></div>`; return; }
+  const me=nameOf(r,pid), idx=r.order.indexOf(pid);
+  const myColor=r.game==='connect4'?(idx?COLORS[2]:COLORS[0]):r.game==='draughts'?(idx?'#f4f1e8':'#d12d2d'):colorOf(r,pid);
+  const myColorName=r.game==='connect4'?(idx?'Yellow':'Red'):r.game==='draughts'?(idx?'White':'Red'):CNAMES[seatOf(r,pid)];
+  if(r.status==='lobby'){
+    $app.innerHTML=`<div class="wrap"><div class="panel" style="text-align:center"><h2>Hi ${esc(me)} 👋</h2><p>Room <b style="color:var(--gold)">${code}</b> · <b>${esc(g.name)}</b></p>
+      <p class="muted">Waiting for the board to start…</p><p>${r.order.map(p=>esc(nameOf(r,p))).join(' · ')}</p><button class="ghost" data-act="leave">Leave</button></div></div>${rulesTab()}`; return;
+  }
+  const myTurn=r.status==='playing'&&r.order[r.turn]===pid;
+  let status=r.status==='over'?(r.winner===pid?'🏆 You win!':r.winner?`${esc(nameOf(r,r.winner))} wins`:'Game over'):myTurn?'YOUR TURN':`${esc(nameOf(r,r.order[r.turn]))}'s turn`;
+  let small='', controls='';
+  const dice=(r.game==='snakes'||r.game==='ludo');
+  if(dice){
+    const canRoll=myTurn&&(r.game==='snakes'||r.s.phase==='roll');
+    small=myTurn?(canRoll?'Tap Roll!':'Tap a glowing token on the tablet'):'';
+    controls=`${r.s.dice?`<div class="row"><div class="die small">${DICE[r.s.dice]}</div></div>`:''}<button class="rollbtn" data-act="roll" ${canRoll?'':'disabled'}>🎲 Roll</button>`;
+    if(r.game==='snakes') controls+=`<div class="muted" style="text-align:center">You're on square <b>${r.s.pos[pid]||0}</b></div>`;
+    if(r.game==='ludo') controls+=`<div class="muted" style="text-align:center">Home: <b>${r.s.tok[pid].filter(x=>x===56).length}</b>/4 · Out: <b>${r.s.tok[pid].filter(x=>x>=0&&x<56).length}</b></div>`;
+  } else if(r.game==='battleships'){
+    const s=r.s, gs=Math.min(window.innerWidth-24,420);
+    if(s.phase==='setup'){
+      small=s.ready[pid]?'Waiting for the other player…':'Shuffle until you like it, then tap Ready';
+      controls=`<div class="row">${bsGrid(r,pid,{showShips:true,gs})}</div>${s.ready[pid]?'':`<div class="row"><button class="ghost" data-act="bsShuffle">🔀 Shuffle</button><button data-act="bsReady">⚓ Ready</button></div>`}`;
+    } else {
+      small=myTurn?'Fire on the tablet!':'Your fleet – incoming fire shows here';
+      const lost=s.ships[pid].filter(x=>x.sunk).map(x=>x.n);
+      controls=`<div class="row">${bsGrid(r,pid,{showShips:true,gs})}</div><div class="muted" style="text-align:center">${lost.length?'Lost: '+lost.join(', '):'No ships lost yet'}</div>`;
+    }
+  } else {
+    small=myTurn?(r.game==='connect4'?'Tap a column on the tablet':'Make your move on the tablet'):'';
+  }
+  $app.innerHTML=`<div class="phone"><div class="status ${myTurn?'mine':''}">${status}<small>${small}</small></div>
+    <div class="row"><span class="dot" style="background:${myColor};width:26px;height:26px"></span><b>You are ${myColorName}</b></div>
+    ${controls}
+    <div style="margin-top:auto" class="row">${r.status==='playing'?'<button class="ghost" data-act="resign">Resign</button>':''}<button class="ghost" data-act="exit">Exit</button></div></div>${rulesTab()}`;
+}
+function render(){ if(!db) return; if(!role||!code) return renderHome(); if(!room){ $app.innerHTML=`<div class="wrap"><div class="panel"><h2>Room closed</h2><button class="big" data-act="home">Back</button></div></div>`; return; } role==='table'?renderTable():renderPlayer(); }
+window.addEventListener('resize',()=>render());
+
+let closeArmed=0, resignArmed=0;
+document.addEventListener('click',async e=>{
+  const el=e.target.closest('[data-act]'); if(!el||el.disabled) return;
+  const a=el.dataset.act;
+  switch(a){
+    case 'rules': showRules=!showRules; render(); return;
+    case 'create':{ let c; for(let i=0;i<10;i++){ c=genCode(); const s=await FB.get(FB.ref(db,'boards/'+c)); if(!s.exists()) break; }
+      await FB.set(FB.ref(db,'boards/'+c),{created:Date.now(),status:'lobby',game:'snakes'}); role='table'; LS.set('boardSession',{role,code:c}); keepAwake(); connect(c); return; }
+    case 'join':{ const name=document.getElementById('name').value.trim(), c=document.getElementById('code').value.trim().toUpperCase();
+      if(!name) return toast('Enter your name'); if(c.length!==4) return toast('Enter the 4-letter room code');
+      LS.set('rummyName',name); roomRef=FB.ref(db,'boards/'+c);
+      if(await act({type:'join',name})){ role='player'; LS.set('boardSession',{role,code:c}); connect(c); } return; }
+    case 'home': case 'exit': case 'close':
+      if(a==='close'){ if(Date.now()-closeArmed>3000){ closeArmed=Date.now(); return toast('Tap "Close board" again to end it for everyone'); } await FB.set(roomRef,null); }
+      if(unsub) unsub(); unsub=null; role=null; code=null; room=null; LS.del('boardSession'); history.replaceState(null,'',location.pathname); render(); return;
+    case 'leave': await act({type:'leave'}); if(unsub) unsub(); role=null; code=null; LS.del('boardSession'); render(); return;
+    case 'kick': act({type:'kick',pid:el.dataset.p}); return;
+    case 'fs': try{ document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen(); }catch{} return;
+    case 'cfg': act({type:'config',game:el.dataset.g}); return;
+    case 'start': dPick=-1; act({type:'start'}); return;
+    case 'lobby': act({type:'lobby'}); return;
+    case 'roll': if(navigator.vibrate) try{navigator.vibrate(60);}catch{} act({type:'roll'}); return;
+    case 'resign': if(Date.now()-resignArmed>3000){ resignArmed=Date.now(); return toast('Tap Resign again to confirm'); } act({type:'resign'}); return;
+    case 'bsShuffle': act({type:'bsShuffle'}); return;
+    case 'bsReady': act({type:'bsReady'}); return;
+    // tablet moves
+    case 'ludo': act({type:'ludo',t:+el.dataset.t},true); return;
+    case 'drop': if(room.status==='playing') act({type:'drop',col:+el.dataset.c},true); return;
+    case 'fire': if(room.status==='playing') act({type:'fire',cell:+el.dataset.i},true); return;
+    case 'dsq':{
+      if(room.status!=='playing') return;
+      const i=+el.dataset.i, side=room.turn===0?'r':'w', ch=room.s.b[i];
+      if(room.s.lock<0 && own(ch,side)){ dPick=dPick===i?-1:i; render(); return; }
+      if(dPick>=0){ const from=dPick; if(await act({type:'dmove',from,to:i},true)) dPick=-1; render(); }
+      return;
+    }
+  }
+});
+(async()=>{
+  try{ await initFirebase(); }catch(e){ $app.innerHTML=`<div class="wrap"><div class="panel">Couldn't load: ${esc(e.message)}</div></div>`; return; }
+  const s=LS.get('boardSession',null); if(s&&s.code){ role=s.role; if(role==='table') keepAwake(); connect(s.code); } else render();
+})();
+</script>
+</body>
+</html>
