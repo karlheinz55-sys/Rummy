@@ -430,8 +430,8 @@ function renderPlayer(){
     <div class="hand">${hand.map(c=>cardHTML(c,{act:'sel',cls:(selected.has(c)?'sel ':'')+(c===r.took?'new':'')})).join('')}</div>
     <div class="hint">${hint}</div>
     <div class="actions">
-      <button data-act="meld" ${canPlay&&selected.size>=3?'':'disabled'}>Meld${selected.size?` (${selected.size})`:''}</button>
-      <button class="alt" data-act="discard" ${canPlay&&selected.size===1?'':'disabled'}>Discard</button>
+      <button data-act="meld" ${myTurn?'':'disabled'}>Meld${selected.size?` (${selected.size})`:''}</button>
+      <button class="alt" data-act="discard" ${myTurn?'':'disabled'}>Discard</button>
       <div class="small">
         <button class="ghost" data-act="sort">Sort: ${sortMode==='suit'?'by suit':'by number'}</button>
         <button class="ghost" data-act="clear" ${selected.size?'':'disabled'}>Clear</button>
@@ -487,8 +487,12 @@ document.addEventListener('click',async e=>{
     case 'sel':{ const c=el.dataset.c; selected.has(c)?selected.delete(c):selected.add(c); render(); break; }
     case 'clear': selected.clear(); render(); break;
     case 'sort': sortMode=sortMode==='suit'?'rank':'suit'; LS.set('rummySort',sortMode); render(); break;
-    case 'meld':{ const cards=[...selected]; if(await act({type:'meld',cards})){ selected.clear(); render(); } break; }
-    case 'discard':{ const card=[...selected][0]; if(await act({type:'discard',card})){ selected.clear(); render(); } break; }
+    case 'meld':{ const cards=[...selected];
+      if(room.phase==='draw') return toast('First draw a card: tap the face-down pile or the discard');
+      if(cards.length<3) return toast('Tap at least 3 cards in your hand first'); if(await act({type:'meld',cards})){ selected.clear(); render(); } break; }
+    case 'discard':{ const card=[...selected][0];
+      if(room.phase==='draw') return toast('First draw a card: tap the face-down pile or the discard');
+      if(selected.size!==1) return toast('Tap exactly 1 card to discard'); if(await act({type:'discard',card})){ selected.clear(); render(); } break; }
     case 'layoff':{
       if(!(room&&room.status==='playing'&&room.order[room.turn]===pid&&room.phase==='play')) return;
       if(!selected.size) return toast('Select card(s) from your hand first, then tap the meld');
