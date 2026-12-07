@@ -138,6 +138,7 @@
 <div id="toast"></div>
 <script type="module">
 import * as IB from './island.js?v=1';
+import * as Bots from './bots.js?v=1';
 const FIREBASE_CONFIG={apiKey:"AIzaSyCky8WgwfPWjrq762Ul3JHNoiqTAPXzRxo",authDomain:"rummy-3c052.firebaseapp.com",
   databaseURL:"https://rummy-3c052-default-rtdb.europe-west1.firebasedatabase.app",projectId:"rummy-3c052",
   storageBucket:"rummy-3c052.firebasestorage.app",messagingSenderId:"1023943535555",appId:"1:1023943535555:web:6b5c2634f49eee64dceb76"};
@@ -258,6 +259,15 @@ function apply(r,pid,a){
       if(r.status!=='lobby') throw new Error('Game in progress – ask the board to finish it first');
       if(r.order.length>=4) throw new Error('Board is full (4 players max)');
       r.players[pid]={name:a.name,wins:0}; r.order.push(pid); return r;
+    case 'addBot':{
+      if(r.status!=='lobby') throw new Error('Add computer players in the lobby');
+      if(r.order.length>=4) throw new Error('Board is full (4 players max)');
+      const level=['easy','medium','hard'].includes(a.level)?a.level:'medium';
+      const used=new Set(r.order.map(p=>nameOf(r,p))), nm=Bots.BOT_NAMES.find(x=>!used.has(x))||'Computer';
+      let id; do{ id='bot'+Math.random().toString(36).slice(2,7); }while(r.players[id]);
+      r.players[id]={name:nm,wins:0,bot:level}; r.order.push(id); return r; }
+    case 'botLevel':{ const p=r.players[a.pid]; if(!p||!p.bot) throw new Error('Not a computer player'); const L=['easy','medium','hard']; p.bot=L[(L.indexOf(p.bot)+1)%3]; return r; }
+    case 'moveUp':{ if(r.status!=='lobby') throw new Error('Only in the lobby'); const i=r.order.indexOf(a.pid); if(i>0){ r.order.splice(i,1); r.order.splice(i-1,0,a.pid); } return r; }
     case 'kick': if(r.status!=='lobby') throw new Error('Only in the lobby'); delete r.players[a.pid]; r.order=r.order.filter(p=>p!==a.pid); return r;
     case 'leave': if(r.status!=='lobby') throw new Error("You can't leave mid-game"); delete r.players[pid]; r.order=r.order.filter(p=>p!==pid); return r;
     case 'config': if(r.status==='playing') throw new Error('Finish this game first'); r.game=a.game; r.status='lobby'; return r;
@@ -335,7 +345,9 @@ function apply(r,pid,a){
       if(mv[2]>=0&&!kinged&&dMoves(s.b,side,a.to).some(m=>m[2]>=0)){ s.lock=a.to; addLog(r,`${me} jumped – and must jump again!`); return r; }
       s.lock=-1; nextTurn(r);
       const opp=r.turn===0?'r':'w';
-      if(!dMoves(s.b,opp).length){ win(r,pid); }
+      if(!dMoves(s.b,opp).length){ win(r,pid); return r; }
+      s.quiet=mv[2]>=0||kinged||ch==='r'||ch==='w'?0:(s.quiet||0)+1;
+      if(s.quiet>=80){ r.status='over'; r.winner=null; addLog(r,'🤝 Draw – 40 moves each with only kings moving and no capture.'); }
       return r;
     }
     case 'fire':{
@@ -432,9 +444,26 @@ function tilesApply(r,pid,a){
     case 'reset': s.table=JSON.parse(s.baseT); s.racks[pid]=JSON.parse(s.baseR); s.tsel=[]; s.sel[pid]=[]; return r;
     case 'draw':{
       s.table=JSON.parse(s.baseT); s.racks[pid]=JSON.parse(s.baseR);
-      if(s.pool.length){ s.racks[pid].push(s.pool.pop()); addLog(r,`${me} drew a tile.`); } else addLog(r,`${me} passed (no tiles left).`);
+      if(s.pool.length){ s.racks[pid].push(s.pool.pop()); addLog(r,`${me} drew a tile.`); s.passes=0; }
+      else { addLog(r,`${me} passed (no tiles left).`); s.passes=(s.passes||0)+1;
+        if(s.passes>=r.order.length){ // nobody can play and the pool is empty: fewest points left wins
+          const pts=r.order.map(p=>tPoints(s.racks[p])), low=Math.min(...pts), w=r.order[pts.indexOf(low)];
+          let total=0; r.order.forEach((p,i)=>{ if(p===w) return; const v=pts[i]-low; total+=v; r.players[p].score=(r.players[p].score||0)-v; });
+          r.players[w].score=(r.players[w].score||0)+total;
+          win(r,w,`🏁 No tiles left and nobody can play – ${nameOf(r,w)} has the fewest points left (${low}) and wins! +${total}`); return r; } }
       nextTurn(r); tStart(r); return r; }
-    case 'done':{
+    case 'tbot':{
+      const before=[...JSON.parse(s.baseT).flat(),...JSON.parse(s.baseR)].sort().join(), table=(a.table||[]).map(x=>[...x]), rack=[...(a.rack||[])];
+      if([...table.flat(),...rack].sort().join()!==before) throw new Error('Computer move does not add up');
+      s.table=table; s.racks[pid]=rack; s.tsel=[]; s.sel[pid]=[];
+      return tDone(r,pid); }
+    case 'done': return tDone(r,pid);
+  }
+  throw new Error('Unknown move');
+}
+function tDone(r,pid){
+  const s=r.s, me=nameOf(r,pid);
+  {
       const base=JSON.parse(s.baseR), played=base.filter(t=>!s.racks[pid].includes(t));
       if(!played.length) throw new Error('Play at least one tile from your rack – or tap Draw');
       const bad=s.table.findIndex(x=>!tFit(x));
@@ -454,9 +483,7 @@ function tilesApply(r,pid,a){
         r.players[pid].score=(r.players[pid].score||0)+total;
         win(r,pid,`🏆 ${me} played all their tiles! +${total}`); return r;
       }
-      nextTurn(r); tStart(r); return r; }
-  }
-  throw new Error('Unknown move');
+      s.passes=0; nextTurn(r); tStart(r); return r; }
 }
 // ---- Yatzy ----
 const YCATS=[['ones','Ones'],['twos','Twos'],['threes','Threes'],['fours','Fours'],['fives','Fives'],['sixes','Sixes'],
@@ -582,19 +609,20 @@ function chessApply(r,pid,a){
   throw new Error('Unknown move');
 }
 // LOGIC-END
+const BOTLIB={ludoCan,ludoAbs,seatOf,SAFE,dMoves,setCh,cLegal,cMake,cInCheck,YCATS,yScore,tIsJ,tNum,tCol,tFit,tSort,TCOL};
 
 const RULES={
   snakes:['Everyone starts off the board. On your turn, tap <b>Roll</b> on your phone – your token moves on the tablet.','Land at the bottom of a 🪜 <b>ladder</b>: climb up. Land on a 🐍 <b>snake\'s head</b>: slide down.','Roll a <b>6</b> and you go again.','You must land exactly on <b>100</b> – if you roll too much you bounce back.','First to 100 wins!'],
   ludo:['Each player has 4 tokens in their corner base.','Tap <b>Roll</b> on your phone. You need a <b>6</b> to bring a token out.','Then tap the <b>glowing token</b> on the tablet that you want to move. (If there\'s only one choice it moves by itself.)','Go once around the board and up your coloured lane into the middle.','Land on another player\'s token to <b>knock it back</b> to base – except on the ★ star and coloured start squares, which are safe.','Roll a 6, knock someone out, or get a token home: <b>roll again</b>.','You need the exact number to get home. First to get all 4 home wins.'],
   connect4:['2 players, Red and Yellow.','On your turn, tap a <b>column</b> on the tablet to drop your disc.','First to get <b>4 in a row</b> – across, up or diagonal – wins.'],
-  draughts:['Red goes first and moves up the board. White moves down.','Tap one of your pieces on the tablet, then tap a <b>gold dot</b> to move there.','Pieces move one square diagonally forward. Jump over an opponent\'s piece to capture it.','<b>Jumping is compulsory</b> – if you can jump, you must. Keep jumping with the same piece if you can.','Reach the far side to become a 👑 <b>king</b> – kings move forwards and backwards.','Win by capturing all your opponent\'s pieces or leaving them with no moves.'],
+  draughts:['Red goes first and moves up the board. White moves down.','Tap one of your pieces on the tablet, then tap a <b>gold dot</b> to move there.','Pieces move one square diagonally forward. Jump over an opponent\'s piece to capture it.','<b>Jumping is compulsory</b> – if you can jump, you must. Keep jumping with the same piece if you can.','Reach the far side to become a 👑 <b>king</b> – kings move forwards and backwards.','Win by capturing all your opponent\'s pieces or leaving them with no moves.','If 40 moves each go by with only kings moving and nothing captured, it\'s a draw.'],
   tiles:['106 tiles: numbers 1–13 in 4 colours (two of each) plus 2 jokers. Everyone starts with 14 tiles on their phone.',
     '<b>Runs:</b> 3+ numbers in a row, same colour (1 is low, no 13-1). <b>Groups:</b> 3–4 of the same number, all different colours. Jokers stand in for any tile.',
     '<b>Opening:</b> your first play must be new sets from your own tiles worth <b>30+ points</b> (add up the numbers).',
     'After you\'ve opened you can rearrange anything on the table – split runs, add to groups, move tiles between sets – as long as every set is valid when you finish.',
     '<b>How to play on the tablet:</b> select tiles on your phone and/or tap tiles on the table, then tap <b>＋</b> on a set to add them, or <b>New set</b>. Tap <b>✓ Done</b> to end your turn.',
     'Can\'t or don\'t want to play? Tap <b>Draw tile</b>. <b>Undo turn</b> puts everything back.',
-    'First to empty their rack wins the round and scores everyone else\'s leftover tiles (joker = 30). Others lose their leftover points.'],
+    'First to empty their rack wins the round and scores everyone else\'s leftover tiles (joker = 30). Others lose their leftover points.','If the pile runs out and everyone passes in a row, the player with the <b>fewest points left</b> wins the round.'],
   yatzy:['5 dice, 15 boxes on the scorecard. Everyone gets 15 turns.',
     'On your turn tap <b>Roll</b> on your phone. Tap dice to <b>hold</b> them (gold), then roll the rest again. You get up to <b>3 rolls</b>.',
     'Then pick a box: tap a <b>gold number</b> on the tablet scorecard (or the list on your phone). Every turn you must fill one box – if nothing fits you score 0 in a box of your choice.',
@@ -639,11 +667,46 @@ async function act(a,asTurn=false){
   let err=null;
   try{
     const res=await FB.runTransaction(roomRef,cur=>{ err=null; if(cur===null) return null;
-      try{ const r=norm(structuredClone(cur)); return JSON.parse(JSON.stringify(apply(r,asTurn?r.order[r.turn]:pid,a))); }catch(e){ err=e.message; return; } });
+      try{ const r=norm(structuredClone(cur));
+        if(asTurn&&r.status==='playing'&&Bots.isBot(r,r.order[r.turn])) throw new Error(`Wait – ${nameOf(r,r.order[r.turn])} (computer) is thinking`);
+        return JSON.parse(JSON.stringify(apply(r,asTurn?r.order[r.turn]:pid,a))); }catch(e){ err=e.message; return; } });
     if(err){ toast(err); return false; }
     if(!res.snapshot.exists()){ toast('Room not found'); return false; }
     return res.committed;
   }catch(e){ toast('Connection problem: '+e.message); return false; }
+}
+// ---- computer players: only the tablet runs them ----
+let botTimer=null, botBusy=false, botFails=0;
+// compare states the way the database stores them (views fill in empty lists/objects that the database drops)
+const dbForm=v=>{ if(Array.isArray(v)){ const a=v.map(dbForm); return a.length?a.map(x=>x===undefined?null:x):undefined; }
+  if(v&&typeof v==='object'){ const o={}; for(const k of Object.keys(v).sort()){ const y=dbForm(v[k]); if(y!==undefined&&y!==null) o[k]=y; } return Object.keys(o).length?o:undefined; } return v; };
+const botKey=r=>JSON.stringify(dbForm([r.status,r.turn,r.s||{},r.game]));
+function scheduleBot(){
+  if(role!=='table'||!room||botTimer||botBusy) return;
+  const bp=Bots.who(room); if(!bp) return;
+  const key=botKey(room);
+  let a=null; try{ a=Bots.move(structuredClone(room),bp,BOTLIB); }catch(e){ console.warn('bot',e); }
+  botTimer=setTimeout(async()=>{ botTimer=null; if(!room||botKey(room)!==key) return scheduleBot();
+    botBusy=true;
+    try{
+      if(!a) a=Bots.move(structuredClone(room),bp,BOTLIB);
+      let ok=a&&await botAct(a,bp,key);
+      if(!ok&&room&&botKey(room)===key){ const f=Bots.fallback(structuredClone(room),bp,BOTLIB); if(f) ok=await botAct(f,bp,key); }
+      botFails=ok?0:botFails+1;
+    }catch(e){ console.warn('bot',e); botFails++; }
+    botBusy=false;
+    if(botFails<5) setTimeout(scheduleBot,botFails?1500:0); else toast('A computer player got stuck – tap Resign on its behalf or restart the game');
+  }, Bots.delay(room,a));
+}
+async function botAct(a,bp,key){
+  let err=null;
+  try{
+    const res=await FB.runTransaction(roomRef,cur=>{ err=null; if(cur===null) return null;
+      try{ const r=norm(structuredClone(cur)); if(botKey(r)!==key){ err='stale'; return; } return JSON.parse(JSON.stringify(apply(r,bp,a))); }catch(e){ err=e.message; return; } });
+    if(err==='stale') return true;
+    if(err){ console.warn('bot move refused:',err,a); return false; }
+    return res.committed;
+  }catch(e){ console.warn(e); return false; }
 }
 function genCode(){const L='ABCDEFGHJKLMNPQRSTUVWXYZ';let s='';for(let i=0;i<4;i++)s+=L[Math.floor(Math.random()*L.length)];return s;}
 async function keepAwake(){try{ if('wakeLock' in navigator) await navigator.wakeLock.request('screen'); }catch{}}
@@ -680,6 +743,9 @@ function lobbyHTML(r){
   const g=GAMES[r.game], n=r.order.length, ok=n>=g.min&&n<=g.max;
   return `<div class="panel"><h2>Choose a game</h2>
     <div class="games">${Object.entries(GAMES).map(([k,x])=>`<button class="gamebtn ${r.game===k?'on':''}" data-act="cfg" data-g="${k}">${gameArt(k,'_board')}<b>${x.name}</b><span>${x.blurb}</span><small>${x.min===x.max?x.min:x.min+'–'+x.max} players</small></button>`).join('')}</div></div>
+    <div class="panel" style="text-align:center"><h2>🤖 Computer players</h2>
+    <p class="muted">Play against the computer, or mix people and computers. Tap a computer's level on its name tag to change it, ▲ to move a player up (first player starts${r.game==='chess'?' and plays White':''}).</p>
+    <div class="row">${n<4?['easy','medium','hard'].map(l=>`<button class="ghost" data-act="addBot" data-l="${l}">＋ ${Bots.LEVEL_NAME[l]} computer</button>`).join(''):'<span class="muted">Board is full (4 players).</span>'}</div></div>
     <div class="panel" style="text-align:center"><p>On each phone open <b>${esc(location.host+location.pathname)}</b> and enter code <b style="color:var(--gold);font-size:26px;letter-spacing:3px">${code}</b></p>
     <button style="min-width:260px;font-size:19px;padding:15px" data-act="start" ${ok?'':'disabled'}>Start ${esc(g.name)}</button>
     ${ok?'':`<p class="muted">${g.name} needs ${g.min===g.max?g.min:g.min+'–'+g.max} players (you have ${n}).</p>`}</div>`;
@@ -827,6 +893,7 @@ function chessView(r){
 }
 function turnHint(r){
   const cur=r.order[r.turn], s=r.s;
+  if(r.status==='playing'&&Bots.isBot(r,cur)&&!(r.game==='battleships'&&s.phase==='setup')) return '🤖 Computer is thinking…';
   switch(r.game){
     case 'snakes': return 'Tap Roll on your phone';
     case 'ludo': return s.phase==='move'?`Rolled ${s.dice} – tap a glowing token`:'Tap Roll on your phone';
@@ -843,8 +910,8 @@ function turnHint(r){
 function renderTable(){
   const r=room, g=GAMES[r.game];
   const chips=r.order.map((p,i)=>`<div class="pchip ${r.status==='playing'&&r.turn===i?'turn':''}"><span class="dot" style="background:${r.game==='connect4'?(i?COLORS[2]:COLORS[0]):r.game==='draughts'?(i?'#f4f1e8':'#d12d2d'):r.game==='chess'?(i?'#141414':'#fff'):colorOf(r,p)}"></span>
-    <div><b>${esc(nameOf(r,p))}</b><div class="muted">${r.game==='island'?IB.chip(r,p):r.game==='yatzy'&&r.status!=='lobby'&&r.s.sc?`${yTotals(r.s.sc[p]).total} pts · ${r.players[p].wins||0} wins`:r.game==='tiles'?`${r.status!=='lobby'&&r.s.racks?r.s.racks[p].length+' tiles · ':''}${r.players[p].score||0} pts`:`${r.players[p].wins||0} win${r.players[p].wins===1?'':'s'}`}</div></div>
-    ${r.status==='lobby'?`<button class="ghost" style="padding:4px 8px;font-size:12px" data-act="kick" data-p="${p}">✕</button>`:''}</div>`).join('');
+    <div><b>${r.players[p].bot?'🤖 ':''}${esc(nameOf(r,p))}</b>${r.players[p].bot?` <span class="muted" ${r.status==='lobby'?`data-act="botLevel" data-p="${p}" style="text-decoration:underline;cursor:pointer"`:''}>${Bots.LEVEL_NAME[r.players[p].bot]}</span>`:''}<div class="muted">${r.game==='island'?IB.chip(r,p):r.game==='yatzy'&&r.status!=='lobby'&&r.s.sc?`${yTotals(r.s.sc[p]).total} pts · ${r.players[p].wins||0} wins`:r.game==='tiles'?`${r.status!=='lobby'&&r.s.racks?r.s.racks[p].length+' tiles · ':''}${r.players[p].score||0} pts`:`${r.players[p].wins||0} win${r.players[p].wins===1?'':'s'}`}</div></div>
+    ${r.status==='lobby'?`${i?`<button class="ghost" style="padding:4px 8px;font-size:12px" data-act="moveUp" data-p="${p}">▲</button>`:''}<button class="ghost" style="padding:4px 8px;font-size:12px" data-act="kick" data-p="${p}">✕</button>`:''}</div>`).join('');
   let body='';
   if(r.status==='lobby') body=lobbyHTML(r);
   else {
@@ -921,7 +988,7 @@ function renderPlayer(){
     ${controls}
     <div style="margin-top:auto" class="row">${r.status==='playing'?'<button class="ghost" data-act="resign">Resign</button>':''}<button class="ghost" data-act="exit">Exit</button></div></div>${rulesTab()}`;
 }
-function render(){ if(!db) return; if(!role||!code) return renderHome(); if(!room){ $app.innerHTML=`<div class="wrap"><div class="panel"><h2>Room closed</h2><button class="big" data-act="home">Back</button></div></div>`; return; } role==='table'?renderTable():renderPlayer(); }
+function render(){ if(!db) return; if(!role||!code) return renderHome(); if(!room){ $app.innerHTML=`<div class="wrap"><div class="panel"><h2>Room closed</h2><button class="big" data-act="home">Back</button></div></div>`; return; } role==='table'?(renderTable(),scheduleBot()):renderPlayer(); }
 window.addEventListener('resize',()=>render());
 
 let closeArmed=0, resignArmed=0;
@@ -942,6 +1009,9 @@ document.addEventListener('click',async e=>{
       if(unsub) unsub(); unsub=null; role=null; code=null; room=null; LS.del('boardSession'); history.replaceState(null,'',location.pathname); render(); return;
     case 'leave': await act({type:'leave'}); if(unsub) unsub(); role=null; code=null; LS.del('boardSession'); render(); return;
     case 'kick': act({type:'kick',pid:el.dataset.p}); return;
+    case 'addBot': act({type:'addBot',level:el.dataset.l}); return;
+    case 'botLevel': act({type:'botLevel',pid:el.dataset.p}); return;
+    case 'moveUp': act({type:'moveUp',pid:el.dataset.p}); return;
     case 'fs': try{ document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen(); }catch{} return;
     case 'cfg': act({type:'config',game:el.dataset.g}); return;
     case 'start': dPick=-1; cPick=-1; act({type:'start'}); return;
