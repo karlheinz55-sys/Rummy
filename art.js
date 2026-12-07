@@ -1,6 +1,6 @@
 /* Rummy Night – cartoon game pictures (original inline SVG, drawn in code).
    Usage: gameArt('ludo') returns an <svg> string. Unknown keys get a generic picture.
-   Shared by index.html, board.html and solitaire.html. */
+   Shared by index.html, board.html, solitaire.html and party.html. */
 (function(){
 const O='#1f2440';               // outline colour
 const SW='stroke="'+O+'" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"';
@@ -144,6 +144,35 @@ const A={
     `<path d="M20 30 Q40 14 64 24 Q80 14 96 26 Q120 18 140 34 Q146 56 126 72 Q100 86 76 76 Q50 88 30 72 Q14 54 20 30Z" fill="#a8d08d" ${SW}/>
     <path d="M64 24 Q62 50 76 76 M96 26 Q90 54 126 72 M30 52 Q60 48 140 50" fill="none" stroke="${O}" stroke-width="2" stroke-dasharray="4 3"/>`+pawn(46,46,'#e2364b',.8)+pawn(108,40,'#2f74e0',.8)+pawn(98,66,'#ffd23f',.8)+
     `<path d="M70 52 v-20" ${SW}/><path d="M70 32 h16 l-4 5 l4 5 h-16z" fill="#e2364b" ${SW} stroke-width="2"/>`,
+  /* ---------- party games (party.html) ---------- */
+  halfmin:()=>bg('#ffb547','#e0731f')+
+    `<g transform="translate(56 56)"><rect x="-6" y="-40" width="12" height="9" rx="2" fill="#e2364b" ${SW}/><circle r="30" fill="#fff" ${SW}/><path d="M0 0 V-21" ${SW} stroke-width="4"/><path d="M0 0 L13 8" ${SW} stroke-width="3"/><path d="M0 -30 A30 30 0 0 1 0 30 Z" fill="#ffd23f" opacity=".55"/><circle r="3.5" fill="${O}"/></g>`+
+    `<g transform="translate(118 54) rotate(8)"><rect x="-24" y="-32" width="48" height="64" rx="6" fill="#fff8e8" ${SW}/>${[0,1,2,3,4].map(i=>`<rect x="-16" y="${-23+i*11}" width="${[30,22,26,18,28][i]}" height="5" rx="2.5" fill="${i<2?'#2fae4e':'#c9c2b0'}"/>`).join('')}</g>`+spark(22,20,6),
+  draw:()=>bg('#3fc1c9','#1d8790')+
+    `<rect x="18" y="16" width="86" height="66" rx="6" fill="#fff" ${SW}/><path d="M30 62 Q42 30 56 52 T84 40" fill="none" stroke="#e2364b" stroke-width="4" stroke-linecap="round"/><circle cx="78" cy="28" r="7" fill="none" stroke="#2f74e0" stroke-width="3"/>`+
+    `<g transform="translate(118 50) rotate(35)"><rect x="-6" y="-34" width="12" height="52" fill="#ffd23f" ${SW}/><path d="M-6 18 L0 32 L6 18Z" fill="#f3d9b0" ${SW}/><path d="M-2 27 L0 32 L2 27Z" fill="${O}"/><rect x="-6" y="-40" width="12" height="7" rx="2" fill="#ff8fa8" ${SW}/></g>`+bubble(132,18,'?!',30),
+  act:()=>bg('#b06ad9','#6e33a8')+
+    `<g transform="translate(60 52) rotate(-12)"><path d="M-24 -26 h48 v22 a24 28 0 0 1 -48 0z" fill="#ffd23f" ${SW}/><path d="M-13 -12 q5 -5 10 0 M3 -12 q5 -5 10 0" fill="none" ${SW}/>${smile(0,4,20)}</g>`+
+    `<g transform="translate(104 58) rotate(12)"><path d="M-24 -26 h48 v22 a24 28 0 0 1 -48 0z" fill="#6be3ff" ${SW}/><path d="M-13 -10 q5 -5 10 0 M3 -10 q5 -5 10 0" fill="none" ${SW}/><path d="M-9 12 Q0 4 9 12" fill="none" ${SW} stroke-width="2.5"/></g>`+star(140,20,7)+spark(22,82,5),
+  trivia:()=>bg('#5b8def','#2f57c4')+
+    `<g transform="translate(52 50)"><circle r="24" fill="#ffd23f" ${SW}/><rect x="-10" y="22" width="20" height="12" rx="3" fill="#c3cad6" ${SW}/><path d="M-6 6 q6 -14 12 0" fill="none" ${SW} stroke-width="2.5"/><path d="M-30 -26 l-6 -6 M30 -26 l6 -6 M0 -32 v-8" ${SW} stroke="#fff"/></g>`+
+    [['A','#e2364b',106,26],['B','#2f74e0',134,26],['C','#ffd23f',106,58],['D','#2fae4e',134,58]].map(([l,c,x,y])=>`<rect x="${x-12}" y="${y-12}" width="24" height="24" rx="5" fill="${c}" ${SW} stroke-width="2.5"/>${txt(x,y+6,l,15,'#fff')}`).join('')+spark(22,84,5),
+  wolves:()=>bg('#3a3f8f','#11143a')+`<circle cx="112" cy="34" r="22" fill="#fff3c4" ${SW}/><circle cx="104" cy="28" r="4" fill="#e8dca8"/><circle cx="120" cy="42" r="3" fill="#e8dca8"/>`+
+    `<g transform="translate(60 62)"><path d="M-26 30 L-22 -6 L-30 -30 L-10 -16 L10 -16 L30 -30 L22 -6 L26 30Z" fill="#7a8199" ${SW}/><path d="M-10 6 L0 22 L10 6Z" fill="#c3cad6" ${SW} stroke-width="2"/><circle cx="0" cy="20" r="4" fill="${O}"/>
+    <path d="M-16 -2 l9 3 M16 -2 l-9 3" ${SW}/><circle cx="-11" cy="2" r="2.6" fill="#ffd23f"/><circle cx="11" cy="2" r="2.6" fill="#ffd23f"/></g>`+star(24,20,5,'#fff')+star(146,76,4,'#fff')+star(36,50,3,'#fff'),
+  poker:()=>bg('#2fb36b','#137a46')+card(58,52,-12,'A','S',36)+card(84,50,8,'A','H',36)+
+    [[124,'#e2364b',4],[140,'#2f74e0',3],[24,'#111',3]].map(([x,c,n])=>[...Array(n)].map((_,i)=>`<ellipse cx="${x}" cy="${84-i*6}" rx="12" ry="5" fill="${c}" ${SW} stroke-width="2"/>`).join('')).join('')+spark(136,20,6),
+  blackjack:()=>bg('#1f8f5a','#0b5a35')+card(54,58,-10,'A','C',38)+card(86,56,10,'K','H',38)+
+    `<g transform="translate(130 32)"><circle r="20" fill="#ffd23f" ${SW}/>${txt(0,7,'21',18,O)}</g>`+spark(22,22,6),
+  liars:()=>bg('#e2364b','#9e1d2e')+`<g transform="translate(58 50)"><path d="M-24 -30 h48 l8 58 h-64z" fill="#8a4b1f" ${SW}/><path d="M-20 -18 h40" stroke="#c98b52" stroke-width="4"/><ellipse cx="0" cy="28" rx="32" ry="6" fill="#5b3216" ${SW}/></g>`+
+    die(112,40,24,5,'#fff',-10)+die(136,66,24,1,'#ffd23f',12)+die(102,72,20,3,'#fff',6)+bubble(30,20,'?',22),
+  housie:()=>bg('#ffd23f','#f29f05')+[[42,'7','#e2364b'],[74,'42','#2f74e0'],[106,'88','#2fae4e']].map(([x,n,c])=>`<circle cx="${x}" cy="30" r="15" fill="#fff" ${SW}/><circle cx="${x}" cy="30" r="10" fill="${c}"/>${txt(x,35,n,12,'#fff')}`).join('')+
+    `<g transform="translate(80 72)"><rect x="-58" y="-16" width="116" height="32" rx="5" fill="#fff8e8" ${SW}/>${[...Array(9)].map((_,i)=>`<rect x="${-54+i*12.2}" y="-12" width="10" height="24" rx="2" fill="${[0,2,4,7].includes(i)?'#e2364b':'#f3e6c8'}"/>`).join('')}</g>`,
+  hangman:()=>bg('#6bd0ff','#2a8ed8')+`<g ${SW} fill="none" stroke="#fff" stroke-width="4"><path d="M18 86 h40 M30 86 V14 h34 v12"/><circle cx="64" cy="34" r="8"/><path d="M64 42 v20 M64 48 l-8 8 M64 48 l8 8"/></g>`+
+    ['W','_','R','D'].map((l,i)=>`<g transform="translate(${92+i*18} 60)"><rect x="-8" y="-11" width="16" height="22" rx="3" fill="${l==='_'?'#c3e8ff':'#fff8e8'}" ${SW} stroke-width="2"/>${l==='_'?'':txt(0,6,l,13,O)}</g>`).join('')+spark(130,24,6),
+  dots:()=>bg('#f6f1e4','#d8cfb6')+`<rect x="44" y="20" width="30" height="30" fill="#e2364b" opacity=".85"/><rect x="74" y="50" width="30" height="30" fill="#2f74e0" opacity=".85"/>`+
+    `<path d="M44 20 h60 M44 50 h60 M44 20 v30 M74 20 v60 M104 50 v30 M74 80 h30 M104 20 v30" stroke="${O}" stroke-width="4" stroke-linecap="round"/>`+
+    [0,1,2,3].map(r=>[0,1,2,3].map(c=>`<circle cx="${44+c*30}" cy="${20+r*30}" r="4.5" fill="${O}"/>`).join('')).join(''),
   _cards:()=>bg('#2fb36b','#137a46')+card(64,54,-10,'Q','H')+card(96,54,10,'K','S'),
   _board:()=>bg('#7a6cf0','#4636b8')+die(64,54,30,4,'#fff',-10)+pawn(104,56,'#ffd23f',1.3)
 };
