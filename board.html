@@ -138,7 +138,8 @@
 <div id="toast"></div>
 <script type="module">
 import * as IB from './island.js?v=1';
-import * as Bots from './bots.js?v=1';
+import * as CQ from './conquest.js?v=1';
+import * as Bots from './bots.js?v=2';
 const FIREBASE_CONFIG={apiKey:"AIzaSyCky8WgwfPWjrq762Ul3JHNoiqTAPXzRxo",authDomain:"rummy-3c052.firebaseapp.com",
   databaseURL:"https://rummy-3c052-default-rtdb.europe-west1.firebasedatabase.app",projectId:"rummy-3c052",
   storageBucket:"rummy-3c052.firebasestorage.app",messagingSenderId:"1023943535555",appId:"1:1023943535555:web:6b5c2634f49eee64dceb76"};
@@ -153,7 +154,8 @@ const GAMES={
   tiles:{name:'Tile Rummy',blurb:'Number tiles in 4 colours. Build runs and groups, rearrange the table. Open with 30.',min:2,max:4},
   yatzy:{name:'Yatzy',blurb:'Roll and hold 5 dice on your phone. Fill the scorecard on the tablet.',min:1,max:4},
   chess:{name:'Chess',blurb:'The classic. Tap a piece, then a dot. White goes first.',min:2,max:2},
-  island:IB.META
+  island:IB.META,
+  conquest:CQ.META
 };
 const COLORS=['#e23b3b','#2fae4e','#f2c230','#2f74e0'];
 const CNAMES=['Red','Green','Yellow','Blue'];
@@ -233,6 +235,7 @@ function init(r){
   if(r.game==='yatzy'){ s.sc={}; r.order.forEach(p=>s.sc[p]={}); s.yd=[0,0,0,0,0]; s.held='00000'; s.rolls=0; s.rollN=0; }
   if(r.game==='chess'){ s.b=CINIT; s.cr='KQkq'; s.ep=-1; s.hm=0; s.capW=''; s.capB=''; }
   if(r.game==='island'){ IB.init(r); }
+  if(r.game==='conquest'){ CQ.init(r); }
   if(r.game==='battleships'){ s.ships={}; s.shots={}; s.ready={}; r.order.forEach(p=>{s.ships[p]=randomFleet(); s.shots[p]='.'.repeat(100); s.ready[p]=false;}); s.phase='setup'; }
   addLog(r,`${g.name} started. ${nameOf(r,r.order[0])} goes first.`);
 }
@@ -286,6 +289,7 @@ function apply(r,pid,a){
       { const other=r.order.find(p=>p!==pid); addLog(r,`${nameOf(r,pid)} resigned.`); if(r.order.length===2) win(r,other); else { r.status='over'; r.winner=null; } }
       return r;
   }
+  if(r.game==='conquest'&&String(a.type).startsWith('cq')) return CQ.apply(r,pid,a);
   if(r.status!=='playing') throw new Error('No game in progress');
   if(r.game==='island') return IB.apply(r,pid,a);
   if(r.order[r.turn]!==pid) throw new Error(`It's ${nameOf(r,r.order[r.turn])}'s turn`);
@@ -637,6 +641,7 @@ const RULES={
     'Your king may never be left in <b>check</b> (red glow). <b>Checkmate</b> – no way out of check – wins.',
     'Draw by stalemate, not enough pieces, 50 moves without a capture or pawn move, or tap <b>Agree draw</b> on the tablet (twice).'],
   island:IB.RULES,
+  conquest:CQ.RULES,
   battleships:['Your fleet is on <b>your phone</b> – keep it hidden! Tap <b>Shuffle</b> until you like the layout, then <b>Ready</b>.','Fleet: Carrier 5, Battleship 4, Cruiser 3, Submarine 3, Destroyer 2.','On your turn, tap a square on the <b>other player\'s grid</b> on the tablet to fire.','Red = hit, dot = miss. Sunk ships turn dark red.','Sink the whole enemy fleet to win.']
 };
 
@@ -743,6 +748,7 @@ function lobbyHTML(r){
   const g=GAMES[r.game], n=r.order.length, ok=n>=g.min&&n<=g.max;
   return `<div class="panel"><h2>Choose a game</h2>
     <div class="games">${Object.entries(GAMES).map(([k,x])=>`<button class="gamebtn ${r.game===k?'on':''}" data-act="cfg" data-g="${k}">${gameArt(k,'_board')}<b>${x.name}</b><span>${x.blurb}</span><small>${x.min===x.max?x.min:x.min+'–'+x.max} players</small></button>`).join('')}</div></div>
+    ${r.game==='conquest'?CQ.lobby(r):''}
     <div class="panel" style="text-align:center"><h2>🤖 Computer players</h2>
     <p class="muted">Play against the computer, or mix people and computers. Tap a computer's level on its name tag to change it, ▲ to move a player up (first player starts${r.game==='chess'?' and plays White':''}).</p>
     <div class="row">${n<4?['easy','medium','hard'].map(l=>`<button class="ghost" data-act="addBot" data-l="${l}">＋ ${Bots.LEVEL_NAME[l]} computer</button>`).join(''):'<span class="muted">Board is full (4 players).</span>'}</div></div>
@@ -903,6 +909,7 @@ function turnHint(r){
     case 'yatzy': return s.rolls?`Roll ${s.rolls}/3 – hold dice and roll on your phone, or tap a gold number to score`:'Tap Roll on your phone';
     case 'chess': return (cInCheck(s,r.turn===0?'w':'b')?'CHECK! ':'')+'Tap a piece, then a dot';
     case 'island': return IB.hint(r);
+    case 'conquest': return CQ.hint(r);
     case 'battleships': return s.phase==='setup'?'Place fleets on your phones':`Fire at ${esc(nameOf(r,r.order.find(p=>p!==cur)))}'s waters`;
   }
   return '';
@@ -910,13 +917,13 @@ function turnHint(r){
 function renderTable(){
   const r=room, g=GAMES[r.game];
   const chips=r.order.map((p,i)=>`<div class="pchip ${r.status==='playing'&&r.turn===i?'turn':''}"><span class="dot" style="background:${r.game==='connect4'?(i?COLORS[2]:COLORS[0]):r.game==='draughts'?(i?'#f4f1e8':'#d12d2d'):r.game==='chess'?(i?'#141414':'#fff'):colorOf(r,p)}"></span>
-    <div><b>${r.players[p].bot?'🤖 ':''}${esc(nameOf(r,p))}</b>${r.players[p].bot?` <span class="muted" ${r.status==='lobby'?`data-act="botLevel" data-p="${p}" style="text-decoration:underline;cursor:pointer"`:''}>${Bots.LEVEL_NAME[r.players[p].bot]}</span>`:''}<div class="muted">${r.game==='island'?IB.chip(r,p):r.game==='yatzy'&&r.status!=='lobby'&&r.s.sc?`${yTotals(r.s.sc[p]).total} pts · ${r.players[p].wins||0} wins`:r.game==='tiles'?`${r.status!=='lobby'&&r.s.racks?r.s.racks[p].length+' tiles · ':''}${r.players[p].score||0} pts`:`${r.players[p].wins||0} win${r.players[p].wins===1?'':'s'}`}</div></div>
+    <div><b>${r.players[p].bot?'🤖 ':''}${esc(nameOf(r,p))}</b>${r.players[p].bot?` <span class="muted" ${r.status==='lobby'?`data-act="botLevel" data-p="${p}" style="text-decoration:underline;cursor:pointer"`:''}>${Bots.LEVEL_NAME[r.players[p].bot]}</span>`:''}<div class="muted">${r.game==='island'?IB.chip(r,p):r.game==='conquest'?CQ.chip(r,p):r.game==='yatzy'&&r.status!=='lobby'&&r.s.sc?`${yTotals(r.s.sc[p]).total} pts · ${r.players[p].wins||0} wins`:r.game==='tiles'?`${r.status!=='lobby'&&r.s.racks?r.s.racks[p].length+' tiles · ':''}${r.players[p].score||0} pts`:`${r.players[p].wins||0} win${r.players[p].wins===1?'':'s'}`}</div></div>
     ${r.status==='lobby'?`${i?`<button class="ghost" style="padding:4px 8px;font-size:12px" data-act="moveUp" data-p="${p}">▲</button>`:''}<button class="ghost" style="padding:4px 8px;font-size:12px" data-act="kick" data-p="${p}">✕</button>`:''}</div>`).join('');
   let body='';
   if(r.status==='lobby') body=lobbyHTML(r);
   else {
     const cur=r.order[r.turn];
-    const view={snakes:snakesView,ludo:ludoView,connect4:c4View,draughts:draughtsView,battleships:bsView,tiles:tilesView,yatzy:yatzyView,chess:chessView,island:r=>IB.view(r,bsize())}[r.game](r);
+    const view={snakes:snakesView,ludo:ludoView,connect4:c4View,draughts:draughtsView,battleships:bsView,tiles:tilesView,yatzy:yatzyView,chess:chessView,island:r=>IB.view(r,bsize()),conquest:r=>CQ.view(r,bsize())}[r.game](r);
     const banner=r.status==='over'?`<div class="banner"><h2>${r.winner?`🏆 ${esc(nameOf(r,r.winner))} wins!`:'Game over'}</h2><div class="row"><button class="alt" data-act="start">Play again</button><button class="ghost" style="color:#2a2000;background:rgba(0,0,0,.1)" data-act="lobby">Choose another game</button></div></div>`
       :`<div class="turnbar"><span class="dot" style="display:inline-block;vertical-align:middle;background:${r.game==='connect4'?(r.turn?COLORS[2]:COLORS[0]):r.game==='draughts'?(r.turn?'#f4f1e8':'#d12d2d'):r.game==='chess'?(r.turn?'#141414':'#fff'):colorOf(r,cur)}"></span> ${esc(nameOf(r,cur))}'s turn<small>${turnHint(r)}</small></div>`;
     const dice=(r.game==='snakes'||r.game==='ludo')&&r.s.dice?`<div class="die">${DICE[r.s.dice]}</div>`:'';
@@ -970,6 +977,8 @@ function renderPlayer(){
     controls=`<div class="panel" style="text-align:center">You have captured:<div class="capt"><span class="cp ${idx?'w':'b'}" style="font-size:30px">${[...(mine||'')].map(cGlyph).join('')||'–'}</span></div></div>`;
   } else if(r.game==='island'){
     ({small,controls}=IB.phone(r,pid,myTurn));
+  } else if(r.game==='conquest'){
+    ({small,controls}=CQ.phone(r,pid,myTurn));
   } else if(r.game==='battleships'){
     const s=r.s, gs=Math.min(window.innerWidth-24,420);
     if(s.phase==='setup'){
@@ -996,6 +1005,7 @@ document.addEventListener('click',async e=>{
   const el=e.target.closest('[data-act]'); if(!el||el.disabled) return;
   const a=el.dataset.act;
   if(a.startsWith('ib')&&room&&IB.click(el,{act,render,room,pid})) return;
+  if(a.startsWith('cq')&&room&&CQ.click(el,{act,render,room,pid})) return;
   switch(a){
     case 'rules': showRules=!showRules; render(); return;
     case 'create':{ try{ let c; for(let i=0;i<10;i++){ c=genCode(); const s=await FB.get(FB.ref(db,'rooms/b_'+c)); if(!s.exists()) break; }

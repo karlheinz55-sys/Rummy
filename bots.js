@@ -4,6 +4,7 @@
 // follow exactly the same rules as people.
 // Bots are ordinary players with r.players[pid].bot = 'easy' | 'medium' | 'hard'.
 import * as IB from './island.js?v=1';
+import * as CQ from './conquest.js?v=1';
 
 export const LEVELS=['easy','medium','hard'];
 export const LEVEL_NAME={easy:'Easy',medium:'Medium',hard:'Hard'};
@@ -31,6 +32,7 @@ export function delay(r,a){
   if(a.type==='ibMode') return 500;
   if(a.type==='ibDecline'||a.type==='ibAccept') return 1400;
   if(r.game==='tiles') return 1500;
+  if(r.game==='conquest') return a.type==='cqAttack'?1300:a.type==='cqPlace'?800:a.type==='cqTrade'?1200:900;
   return 1000;
 }
 
@@ -47,6 +49,7 @@ export function move(r,bp,L){
     case 'yatzy': return yatzy(r,bp,level,L);
     case 'tiles': return tiles(r,bp,level,L);
     case 'island': return island(r,bp,level);
+    case 'conquest': return CQ.botMove(r,bp,level);
   }
   return null;
 }
@@ -56,6 +59,7 @@ export function fallback(r,bp,L){
   switch(r.game){
     case 'tiles': return {type:'draw'};
     case 'yatzy': { const open=L.YCATS.map(x=>x[0]).filter(k=>s.sc[bp][k]==null); return s.rolls?{type:'yscore',k:open[0]}:{type:'yroll'}; }
+    case 'conquest': return CQ.botFallback(r,bp);
     case 'island':
       if(s.phase==='discard') return null;
       if(s.phase==='main') return s.mode?{type:'ibMode',mode:null}:{type:'ibEnd'};
