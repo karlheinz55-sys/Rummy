@@ -2,6 +2,8 @@
 // Tablet = the island board, phones = each player's hand / controller.
 // State lives in room.s (Firebase rooms/b_<code>). All moves go through apply().
 
+import * as A from './islandart.js?v=1';
+
 export const META={name:'Island Builders',blurb:'Settle a hex island: gather timber, clay, wool, grain and stone, build roads, villages and towns, trade. First to 10 points.',min:2,max:4};
 const COLORS=['#e23b3b','#2fae4e','#f2c230','#2f74e0'];
 export const RES=['T','C','W','G','S'];
@@ -193,7 +195,7 @@ export function apply(r,pid,a){
       s.mode=m; if(!spots(r).v.length&&!spots(r).e.length){ s.mode=null; throw new Error(`Nowhere to build a ${m} right now`); }
       return r; }
     case 'ibRoll':{
-      need('roll'); if(checkWin(r,pid)) return r; const d1=roll6(), d2=roll6(), t=d1+d2; s.dice=[d1,d2];
+      need('roll'); if(checkWin(r,pid)) return r; const d1=roll6(), d2=roll6(), t=d1+d2; s.dice=[d1,d2]; s.rolls=(s.rolls||0)+1;
       if(t===7){ s.ret='main'; const disc={};
         r.order.forEach(p=>{ const c=tot(s.hand[p]); if(c>7) disc[p]=Math.floor(c/2); });
         if(Object.keys(disc).length){ s.disc=disc; s.phase='discard'; addLog(r,`🎲 7! ${Object.keys(disc).map(p=>`${nameOf(r,p)} discards ${disc[p]}`).join(', ')} (on their phones).`); }
@@ -269,22 +271,56 @@ export function chip(r,p){ const s=N(r); if(r.status==='lobby'||!s.hex.length) r
 
 /* ---------- styles ---------- */
 if(typeof document!=='undefined'&&!document.getElementById('ibcss')){ const st=document.createElement('style'); st.id='ibcss'; st.textContent=`
-.ibstage{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;align-items:flex-start}
+.table.g-island .players{display:none}
+.table.g-island .turnbar{font-size:19px;padding:5px 10px}
+.table.g-island .turnbar small{display:inline;margin-left:10px;font-size:15px}
+.table.g-island .stage{display:block}
+.table.g-island .stage>.side{display:none}
+.ibstage{display:flex;gap:14px;justify-content:center;align-items:flex-start}
+@media (max-width:899px){.ibstage{flex-wrap:wrap}}
+.ibwrap{position:relative;flex:none;border-radius:22px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.45),inset 0 0 0 3px rgba(255,255,255,.08)}
 .ibsvg{display:block;touch-action:manipulation}
-.ibsvg .spot{fill:#fff;stroke:#f5c542;stroke-width:.08;animation:ibp 1s infinite;pointer-events:none}
+.ibsvg .spot{fill:url(#ibglowg);stroke:#fff;stroke-width:.05;animation:ibp 1s ease-in-out infinite;pointer-events:none;transform-box:fill-box;transform-origin:center}
 .ibsvg .hit{fill:transparent;cursor:pointer}
-.ibsvg .hexsel{stroke:#fff;stroke-width:.12;animation:ibs 1s infinite;cursor:pointer}
-@keyframes ibs{50%{stroke-opacity:.15}}
-@keyframes ibp{50%{opacity:.4}}
-.ibside{display:flex;flex-direction:column;gap:8px;width:300px;max-width:100%}
-.ibbox{background:rgba(0,0,0,.25);border-radius:14px;padding:10px 12px;font-size:15px}
+.ibsvg .hexsel{fill:rgba(255,230,120,.18);stroke:#ffe27a;stroke-width:.09;animation:ibs 1s infinite;cursor:pointer}
+@keyframes ibs{50%{stroke-opacity:.2;fill-opacity:.05}}
+@keyframes ibp{50%{opacity:.45;transform:scale(.8)}}
+.ibwave{animation:ibwave 4s ease-in-out infinite}
+@keyframes ibwave{50%{transform:translate(.12px,.04px);opacity:.15}}
+.ibboat{animation:ibboat 3s ease-in-out infinite}
+@keyframes ibboat{50%{transform:translate(0,.05px) rotate(2deg)}}
+.ibsmoke{animation:ibsmoke 3s linear infinite;transform-box:fill-box;transform-origin:center}
+@keyframes ibsmoke{0%{transform:translate(0,.2px) scale(.4);opacity:0}30%{opacity:.7}100%{transform:translate(.1px,-.25px) scale(1.6);opacity:0}}
+.ibflag{animation:ibflag 1.2s ease-in-out infinite;transform-box:fill-box;transform-origin:left center}
+@keyframes ibflag{50%{transform:scaleX(.75)}}
+.ibdrop{animation:ibdrop 700ms cubic-bezier(.3,.7,.4,1.2) both}
+@keyframes ibdrop{0%{transform:translate(0,-1.6px);opacity:0}15%{opacity:1}70%{transform:translate(0,.06px)}85%{transform:translate(0,-.08px)}100%{transform:none}}
+.ibslide{animation:ibslide 900ms ease-in-out both}
+@keyframes ibslide{0%{transform:translate(var(--dx),var(--dy))}50%{transform:translate(calc(var(--dx)*.5),calc(var(--dy)*.5 - 1px)) scale(1.15)}100%{transform:none}}
+.ibglow{animation:ibglow 1500ms ease-out both;pointer-events:none}
+@keyframes ibglow{0%{opacity:0}25%{opacity:1}70%{opacity:.8}100%{opacity:0}}
+.ibbig{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;animation:ibbigout 2600ms both}
+@keyframes ibbigout{0%,80%{opacity:1}100%{opacity:0;transform:scale(.7)}}
+.ibreveal{animation:ibreveal 300ms both}
+@keyframes ibreveal{from{opacity:0;transform:scale(.5)}}
+.ibside{display:flex;flex-direction:column;gap:8px;width:310px;max-width:100%}
+.ibbox{background:rgba(0,0,0,.28);border-radius:14px;padding:10px 12px;font-size:15px}
 .ibbox h3{margin:0 0 6px;font-size:15px;opacity:.85}
-.ibscore{width:100%;border-collapse:collapse;font-size:15px}
-.ibscore td{padding:4px 3px;text-align:center}.ibscore td:nth-child(2){text-align:left;font-weight:700}
-.ibscore tr.cur{background:rgba(245,197,66,.18)}
-.ibdice{display:flex;gap:8px;justify-content:center}
-.ibdie{font-size:64px;line-height:1;background:#fff;color:#222;border-radius:12px;width:72px;height:72px;display:flex;align-items:center;justify-content:center}
+.ibplayers{display:flex;flex-direction:column;gap:6px}
+.ibpl{display:flex;align-items:center;gap:10px;border-radius:12px;padding:6px 10px;background:rgba(255,255,255,.06);border-left:6px solid var(--pc);transition:background .3s}
+.ibpl.cur{background:rgba(245,197,66,.2);box-shadow:0 0 0 2px rgba(245,197,66,.6)}
+.ibpl .nm{flex:1;font-weight:800;font-size:16px;line-height:1.1}.ibpl .nm small{display:block;font-weight:600;font-size:12px;opacity:.75}
+.ibpl .vp{font-family:Fredoka,Nunito,sans-serif;font-size:26px;font-weight:700;min-width:34px;text-align:center;background:var(--pc);color:#fff;border-radius:10px;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.ibpl .st{display:flex;gap:6px;font-size:13px;opacity:.9}.ibpl .st span.gold{color:var(--gold);font-weight:900}
+.ibpl.hit{animation:ibhit 500ms}
+@keyframes ibhit{40%{transform:scale(1.05);background:rgba(255,255,255,.25)}}
+.ibdice{display:flex;gap:10px;justify-content:center}
 .ibcost div{display:flex;justify-content:space-between;padding:2px 0}
+.iblog{font-size:14px;max-height:120px;overflow:auto}.iblog div{padding:1px 0;opacity:.8}.iblog div:last-child{opacity:1;font-weight:700}
+#ibfly{position:fixed;inset:0;pointer-events:none;z-index:50;overflow:hidden}
+#ibfly .ibtok{position:absolute;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;border:3px solid #fff;box-shadow:0 4px 10px rgba(0,0,0,.45)}
+#ibfly .ibcardf{position:absolute;left:0;top:0;width:40px;height:56px;margin:-28px 0 0 -20px;border-radius:7px;background:linear-gradient(135deg,#7b3fb3,#3a1d6e);border:3px solid #fff;box-shadow:0 4px 10px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;font-size:20px}
+#ibfly .ibconf{position:absolute;top:-20px;width:10px;height:16px;border-radius:2px}
 .ibhand{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
 .ibres{border-radius:12px;padding:8px 2px;text-align:center;color:#1a1a1a;font-weight:800;box-shadow:inset 0 -4px 0 rgba(0,0,0,.2)}
 .ibres b{font-size:28px;display:block;line-height:1.1}.ibres span{font-size:11px;display:block}
@@ -307,57 +343,107 @@ if(typeof document!=='undefined'&&!document.getElementById('ibcss')){ const st=d
 `; document.head.appendChild(st); }
 
 /* ---------- tablet view ---------- */
-const DIE=['','⚀','⚁','⚂','⚃','⚄','⚅'];
-function house(x,y,t,col){ const k=t===2?.3:.22;
-  if(t===1) return `<path d="M${x-k} ${y+k*.8}V${y-k*.15}L${x} ${y-k}L${x+k} ${y-k*.15}V${y+k*.8}Z" fill="${col}" stroke="#1a1a1a" stroke-width=".05"/>`;
-  return `<path d="M${x-k} ${y+k*.7}V${y-k*.2}H${x-k*.1}V${y-k*.55}L${x+k*.4} ${y-k}L${x+k} ${y-k*.55}V${y+k*.7}Z" fill="${col}" stroke="#1a1a1a" stroke-width=".05"/><rect x="${x-k*.65}" y="${y+k*.05}" width="${k*.35}" height="${k*.4}" fill="#1a1a1a" opacity=".55"/>`; }
+const VB=[-5.4,-4.85,10.8,9.7];
+const now=()=>(typeof performance!=='undefined'?performance.now():Date.now());
+const DICE_MS=1100;
+let fitPx=0, artKey='', artSVG='', busyUntil=0, lastRolls=null, fxBusyAdded=false;
+function staticArt(s){ const key=JSON.stringify([s.hex,s.ports]); if(key===artKey) return artSVG;
+  let g=A.defs()+'<defs>'+HEX.map((h,i)=>`<clipPath id="ibcl${i}"><polygon points="${A.hexPts(h.x,h.y,.97)}"/></clipPath>`).join('')+'</defs>';
+  g+=A.sea(HEX,VB);
+  PORT_EDGES.forEach((e,i)=>{ const E=EDGE[e]; g+=A.port(VERT[E.a],VERT[E.b],s.ports[i],RINFO[s.ports[i]]||{}); });
+  HEX.forEach((h,i)=>{ const H=s.hex[i]; if(H) g+=A.terrain(i,H.t,h.x,h.y); });
+  let t=''; HEX.forEach((h,i)=>{ const H=s.hex[i]; if(H&&H.n) t+=A.token(h.x,h.y,H.n); });
+  artKey=key; artSVG=[g,t]; return artSVG; }
+function fitBoard(){ const svg=document.querySelector('.ibsvg'); if(!svg) return;
+  const rc=svg.getBoundingClientRect(), wide=innerWidth>=900;
+  const availH=wide?innerHeight-rc.top-14:1e9, availW=wide?innerWidth-310-14-48:innerWidth-36;
+  const w=Math.max(260,Math.floor(Math.min(availW,availH*VB[2]/VB[3])));
+  if(Math.abs(w-rc.width)>2){ fitPx=w; svg.setAttribute('width',w); svg.setAttribute('height',Math.round(w*VB[3]/VB[2])); } }
+const toScreen=(svg,x,y)=>{ const m=svg.getScreenCTM(); return {x:m.a*x+m.c*y+m.e,y:m.b*x+m.d*y+m.f}; };
+function flyLayer(){ let L=document.getElementById('ibfly'); if(!L){ L=document.createElement('div'); L.id='ibfly'; document.body.appendChild(L); } return L; }
+function rowCenter(p){ const el=document.querySelector(`.ibpl[data-ibp="${p}"]`); if(!el) return null; const r=el.getBoundingClientRect(); return {x:r.left+r.width-40,y:r.top+r.height/2}; }
+function bumpRow(p){ const el=document.querySelector(`.ibpl[data-ibp="${p}"]`); if(!el) return; el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
+function hold(ms){ busyUntil=Math.max(busyUntil,now()+ms); }
+// resource cards fly from the hex, past the building, into the player's row
+function flyRes(list,delay){ const svg=document.querySelector('.ibsvg'); if(!svg||!svg.animate) return; const L=flyLayer(); let maxEnd=0;
+  list.forEach((f,k)=>{ const a=toScreen(svg,f.hx,f.hy), b=toScreen(svg,f.vx,f.vy), c=rowCenter(f.p); if(!c) return;
+    const el=document.createElement('div'); el.className='ibtok'; el.style.background=RINFO[f.k].c; el.textContent=RINFO[f.k].i; L.appendChild(el);
+    const d=delay+k*90, T=1300; maxEnd=Math.max(maxEnd,d+T);
+    const an=el.animate([{transform:`translate(${a.x}px,${a.y}px) scale(.2)`,opacity:0},{transform:`translate(${a.x}px,${a.y-30}px) scale(1.25)`,opacity:1,offset:.2},{transform:`translate(${b.x}px,${b.y-20}px) scale(1)`,opacity:1,offset:.45},{transform:`translate(${c.x}px,${c.y}px) scale(.55)`,opacity:.9}],{duration:T,delay:d,easing:'ease-in-out',fill:'both'});
+    an.onfinish=()=>{ el.remove(); bumpRow(f.p); }; });
+  if(maxEnd){ hold(maxEnd+100); const FX=globalThis.FX; setTimeout(()=>FX&&FX.play('coins'),delay+700); } }
+function flyCard(from,to,delay=0){ const svg=document.querySelector('.ibsvg'); const a=rowCenter(from), b=rowCenter(to); if(!a||!b||!svg||!svg.animate) return;
+  const el=document.createElement('div'); el.className='ibcardf'; el.textContent='?'; flyLayer().appendChild(el);
+  const an=el.animate([{transform:`translate(${a.x}px,${a.y}px) rotate(0) scale(.6)`,opacity:0},{transform:`translate(${(a.x+b.x)/2-60}px,${(a.y+b.y)/2}px) rotate(200deg) scale(1.3)`,opacity:1,offset:.5},{transform:`translate(${b.x}px,${b.y}px) rotate(360deg) scale(.6)`,opacity:.9}],{duration:1000,delay,easing:'ease-in-out',fill:'both'});
+  an.onfinish=()=>{ el.remove(); bumpRow(to); }; hold(delay+1100); }
+function confetti(){ const L=flyLayer(); if(!document.body.animate) return; const cols=['#e23b3b','#2fae4e','#f2c230','#2f74e0','#fff','#ff8ad8'];
+  for(let i=0;i<120;i++){ const el=document.createElement('div'); el.className='ibconf'; el.style.left=(Math.random()*100)+'vw'; el.style.background=cols[i%cols.length]; L.appendChild(el);
+    const an=el.animate([{transform:`translate(0,0) rotate(0)`},{transform:`translate(${(Math.random()-.5)*200}px,${innerHeight+60}px) rotate(${720*(Math.random()-.5)}deg)`}],{duration:2500+Math.random()*2500,delay:Math.random()*1200,easing:'cubic-bezier(.3,.1,.6,1)',fill:'both'});
+    an.onfinish=()=>el.remove(); } }
+const LOG_SOUNDS=[[/takes Longest Road|Strongest Guard/,'bell'],[/wins!/,'win'],[/^🎲 7!/,'robber'],[/^🥷 .* moved the bandit/,'robber'],[/^🥷 .* stole/,'card'],[/built a village|upgraded to a town/,'build'],[/built a road/,'road'],[/^🤝 .* gave/,'trade'],[/^🤝 .* offers/,'bell'],[/^🏦/,'cash'],[/^📜/,'card'],[/^🛡️ .* played/,'card'],[/^🎁|^💰/,'coins'],[/discarded/,'card'],[/Setup done/,'turn']];
+// work out what just happened (compared to the last time the tablet drew the board) and start sounds/animations
+function effects(r){ const FX=globalThis.FX, s=r.s; if(!FX||typeof document==='undefined') return {};
+  if(!fxBusyAdded&&FX.addBusy){ fxBusyAdded=true; FX.addBusy(()=>now()<busyUntil); }
+  const out={};
+  // dice: register every time so the very first roll animates too
+  const big=FX.dice('ibbig',s.rolls||0,s.dice||[1,1],Math.round((fitPx||560)*.12),{});
+  const rec=FX.recent('ibroll',s.rolls||0,2600);
+  if(rec&&s.dice){ out.big=big; out.rollAge=rec.age; }
+  if(lastRolls!==null&&(s.rolls||0)!==lastRolls&&s.dice){ const t=s.dice[0]+s.dice[1], age=rec?rec.age:0;
+    if(t!==7){ const list=[]; s.hex.forEach((h,i)=>{ if(h.n!==t||i===s.bandit) return; HEX[i].v.forEach(v=>{ const b=vb(s,v); if(!b) return; for(let q=0;q<b.t;q++) list.push({hx:HEX[i].x,hy:HEX[i].y,vx:VERT[v].x,vy:VERT[v].y,p:b.p,k:h.t}); }); });
+      const d=Math.max(0,DICE_MS-age)+500; hold(d+400); setTimeout(()=>flyRes(list,0),d); } }
+  lastRolls=s.rolls||0;
+  // log-driven sounds + one-off animations
+  FX.lines('ib',r.log).forEach(l=>{ const m=LOG_SOUNDS.find(([re])=>re.test(l)); if(m) FX.later(m[1]);
+    if(/built a village and takes/.test(l)&&s.lastV!=null){ const v=s.lastV, b=vb(s,v); if(b){ const list=VERT[v].h.filter(h=>s.hex[h].t!=='D').map(h=>({hx:HEX[h].x,hy:HEX[h].y,vx:VERT[v].x,vy:VERT[v].y,p:b.p,k:s.hex[h].t})); setTimeout(()=>flyRes(list,0),700); } }
+    if(/stole a card/.test(l)&&s.lastSteal) setTimeout(()=>flyCard(s.lastSteal.from,s.lastSteal.by),950);
+    if(/wins!/.test(l)) setTimeout(confetti,200); });
+  const tr=FX.recent('ibturn',r.turn+'|'+r.status,400); if(tr&&s.phase==='roll'&&r.status==='playing'&&tr.age<50) FX.later('turn');
+  return out; }
+function pieceAnim(id,val,ms){ const FX=globalThis.FX; if(!FX) return null; const x=FX.recent(id,val,ms); if(x&&val&&!x.prev) return x; return null; }
+
 export function view(r,bs){
   const s=N(r), sp=spots(r), cur=r.order[r.turn], playing=r.status==='playing';
-  let g='';
-  // sea + ports
-  g+=`<polygon points="${[0,1,2,3,4,5].map(k=>{const a=Math.PI/180*(60*k);return `${Math.cos(a)*5.25},${Math.sin(a)*5.25}`;}).join(' ')}" fill="#1f63ad" stroke="#174b85" stroke-width=".12"/>`;
-  PORT_EDGES.forEach((e,i)=>{ const E=EDGE[e], A=VERT[E.a], B=VERT[E.b], mx=(A.x+B.x)/2, my=(A.y+B.y)/2, L=Math.hypot(mx,my), px=mx+mx/L*.62, py=my+my/L*.62, t=s.ports[i];
-    g+=`<line x1="${A.x}" y1="${A.y}" x2="${px}" y2="${py}" stroke="#c9a36b" stroke-width=".09"/><line x1="${B.x}" y1="${B.y}" x2="${px}" y2="${py}" stroke="#c9a36b" stroke-width=".09"/>
-      <circle cx="${px}" cy="${py}" r=".36" fill="#fff" stroke="#c9a36b" stroke-width=".05"/>
-      ${t==='3'?`<text x="${px}" y="${py+.11}" font-size=".3" text-anchor="middle" font-weight="900" fill="#1f63ad">3:1</text>`
-        :`<text x="${px}" y="${py-.02}" font-size=".26" text-anchor="middle">${RINFO[t].i}</text><text x="${px}" y="${py+.25}" font-size=".2" text-anchor="middle" font-weight="900" fill="#1f63ad">2:1</text>`}`; });
-  // hexes
-  HEX.forEach((h,i)=>{ const H=s.hex[i]; if(!H) return; const pts=h.v.map(v=>`${h.x+(VERT[v].x-h.x)*.96},${h.y+(VERT[v].y-h.y)*.96}`).join(' ');
-    const sel=sp.h.includes(i);
-    g+=`<polygon points="${pts}" fill="${RINFO[H.t].c}" stroke="${sel?'#f5c542':'#f3e3b5'}" stroke-width="${sel?'.09':'.05'}" ${sel?`class="hexsel" data-act="ibHex" data-h="${i}"`:''}/>`;
-    g+=`<text x="${h.x}" y="${h.y-.3}" font-size=".5" text-anchor="middle" pointer-events="none">${RINFO[H.t].i}</text>`;
-    if(H.n){ const red=H.n===6||H.n===8, pips=6-Math.abs(7-H.n);
-      g+=`<circle cx="${h.x}" cy="${h.y+.3}" r=".33" fill="#f7ecd0" stroke="#5b4a2a" stroke-width=".03" pointer-events="none"/><text x="${h.x}" y="${h.y+.39}" font-size="${red?.32:.28}" text-anchor="middle" font-weight="900" fill="${red?'#c4161c':'#222'}" pointer-events="none">${H.n}</text>`;
-      for(let k=0;k<pips;k++) g+=`<circle cx="${h.x+(k-(pips-1)/2)*.075}" cy="${h.y+.52}" r=".025" fill="${red?'#c4161c':'#222'}" pointer-events="none"/>`; }
-    if(sel) g+=`<polygon points="${pts}" fill="transparent" data-act="ibHex" data-h="${i}" style="cursor:pointer"/>`;
-  });
-  // bandit
-  { const h=HEX[s.bandit]; if(h){ const x=h.x+.48, y=h.y+.1; g+=`<g pointer-events="none"><ellipse cx="${x}" cy="${y+.3}" rx=".2" ry=".07" fill="rgba(0,0,0,.35)"/><path d="M${x-.17} ${y+.3}Q${x-.17} ${y-.05} ${x} ${y-.08}Q${x+.17} ${y-.05} ${x+.17} ${y+.3}Z" fill="#222" stroke="#fff" stroke-width=".03"/><circle cx="${x}" cy="${y-.2}" r=".13" fill="#222" stroke="#fff" stroke-width=".03"/></g>`; } }
+  const fx=effects(r);
+  const [base,tokens]=staticArt(s); let g=base;
+  // producing hexes light up once the dice land
+  if(fx.big&&s.dice&&s.dice[0]+s.dice[1]!==7){ const t=s.dice[0]+s.dice[1];
+    s.hex.forEach((h,i)=>{ if(h.n===t&&i!==s.bandit) g+=`<polygon class="ibglow" style="animation-delay:${DICE_MS-fx.rollAge}ms" points="${A.hexPts(HEX[i].x,HEX[i].y,.97)}" fill="url(#ibglowg)" stroke="#fff3a0" stroke-width=".08"/>`; }); }
+  g+=tokens;
+  // bandit-able hexes
+  sp.h.forEach(i=>{ g+=`<polygon class="hexsel" points="${A.hexPts(HEX[i].x,HEX[i].y,.95)}" data-act="ibHex" data-h="${i}"/>`; });
   // roads
-  Object.entries(s.e).forEach(([k,p])=>{ const E=EDGE[+k.slice(1)], A=VERT[E.a], B=VERT[E.b], c=colorOf(r,p);
-    const x1=A.x+(B.x-A.x)*.17, y1=A.y+(B.y-A.y)*.17, x2=B.x+(A.x-B.x)*.17, y2=B.y+(A.y-B.y)*.17;
-    g+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#1a1a1a" stroke-width=".2" stroke-linecap="round"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width=".12" stroke-linecap="round"/>`; });
-  // buildings
-  Object.entries(s.v).forEach(([k,b])=>{ const V=VERT[+k.slice(1)]; g+=house(V.x,V.y,b.t,colorOf(r,b.p)); });
+  EDGE.forEach((E,i)=>{ const p=s.e['e'+i]; const an=pieceAnim('ibe'+i,p||0,700); if(!p) return;
+    g+=A.road(VERT[E.a],VERT[E.b],colorOf(r,p),an?'ibdrop':'',an?`animation-delay:${-an.age}ms`:''); });
+  // buildings (draw back to front)
+  VERT.map((V,i)=>[V,i]).sort((a,b)=>a[0].y-b[0].y).forEach(([V,i])=>{ const b=s.v['v'+i]; const an=pieceAnim('ibv'+i,b?b.p+b.t:0,700); if(!b) return;
+    g+=A.building(V.x,V.y,b.t,colorOf(r,b.p),an?'ibdrop':'',an?`animation-delay:${-an.age}ms`:''); });
+  // bandit (slides over from its old hex)
+  { const h=HEX[s.bandit]; if(h){ const x=h.x+.5, y=h.y-.05; const FX=globalThis.FX, mv=FX&&FX.recent('ibbandit',s.bandit,900);
+    let cls='',st=''; if(mv&&mv.prev!=null&&HEX[mv.prev]){ hold(900-mv.age); cls='ibslide'; st=`--dx:${(HEX[mv.prev].x-h.x).toFixed(3)}px;--dy:${(HEX[mv.prev].y-h.y).toFixed(3)}px;animation-delay:${-mv.age}ms`; }
+    g+=A.bandit(x,y,cls,st); } }
   // tap spots
-  sp.e.forEach(e=>{ const E=EDGE[e], A=VERT[E.a], B=VERT[E.b], x=(A.x+B.x)/2, y=(A.y+B.y)/2;
+  sp.e.forEach(e=>{ const E=EDGE[e], P=VERT[E.a], Q=VERT[E.b], x=(P.x+Q.x)/2, y=(P.y+Q.y)/2;
     g+=`<circle class="spot" cx="${x}" cy="${y}" r=".17"/><circle class="hit" cx="${x}" cy="${y}" r=".32" data-act="ibEdge" data-e="${e}"/>`; });
-  sp.v.forEach(v=>{ const V=VERT[v]; g+=`<circle class="spot" cx="${V.x}" cy="${V.y}" r="${s.mode==='town'?.3:.16}" ${s.mode==='town'?'fill-opacity=".35"':''}/><circle class="hit" cx="${V.x}" cy="${V.y}" r=".36" data-act="ibVert" data-v="${v}"/>`; });
-  const size=Math.round(bs*1.05);
-  const svg=`<svg class="ibsvg" viewBox="-5.4 -4.75 10.8 9.5" width="${size}" height="${Math.round(size*9.5/10.8)}">${g}</svg>`;
+  sp.v.forEach(v=>{ const V=VERT[v]; g+=`<circle class="spot" cx="${V.x}" cy="${V.y}" r="${s.mode==='town'?.32:.18}" ${s.mode==='town'?'fill-opacity=".5"':''}/><circle class="hit" cx="${V.x}" cy="${V.y}" r=".36" data-act="ibVert" data-v="${v}"/>`; });
+  const size=fitPx||Math.round(bs*1.05);
+  if(typeof window!=='undefined') setTimeout(fitBoard,0);
+  const svg=`<div class="ibwrap"><svg class="ibsvg" viewBox="${VB.join(' ')}" width="${size}" height="${Math.round(size*VB[3]/VB[2])}">${g}</svg>${fx.big?`<div class="ibbig" style="animation-delay:${-fx.rollAge}ms">${fx.big}</div>`:''}</div>`;
 
   // side panel
   let side='';
-  if(s.dice) side+=`<div class="ibdice">${s.dice.map(d=>`<div class="ibdie">${DIE[d]}</div>`).join('')}</div>`;
+  if(s.dice) side+=`<div class="ibdice ${fx.big?'ibreveal':''}" style="${fx.big?`animation-delay:${DICE_MS-fx.rollAge}ms`:''}">${s.dice.map(d=>A.dieFace(d,58)).join('')}</div>`;
   if(playing&&s.phase==='main'&&s.mode) side+=`<div class="ibbox" style="text-align:center"><b>${s.freeRoads?`Free roads: ${s.freeRoads}`:`Building: ${s.mode}`}</b><br><button class="ghost" style="margin-top:6px" data-act="ibCancel">Cancel</button></div>`;
   if(playing&&s.phase==='steal') side+=`<div class="ibbox" style="text-align:center"><h3>${esc(nameOf(r,cur))}, steal from:</h3><div class="row">${(s.victims||[]).map(p=>`<button data-act="ibSteal" data-p="${p}" style="background:${colorOf(r,p)};color:#fff">${esc(nameOf(r,p))}</button>`).join('')}</div></div>`;
   if(playing&&s.phase==='discard') side+=`<div class="ibbox"><h3>Discarding…</h3>${Object.keys(s.disc).map(p=>`${esc(nameOf(r,p))}: ${s.disc[p]}`).join('<br>')}</div>`;
   if(playing&&s.offer) side+=`<div class="ibbox" style="border:2px solid var(--gold)"><h3>🤝 Trade offer</h3><b>${esc(nameOf(r,cur))}</b> gives ${fmt(s.offer.give)}<br>wants ${fmt(s.offer.get)}<div class="muted">Accept on your phone${(s.offer.no||[]).length?` · No: ${s.offer.no.map(p=>esc(nameOf(r,p))).join(', ')}`:''}</div></div>`;
   const rl=s.roadLen||{};
-  side+=`<div class="ibbox"><table class="ibscore"><tr class="muted"><td></td><td></td><td title="points">⭐</td><td title="cards">🃏</td><td title="progress cards">📜</td><td title="longest road">🛤️</td><td title="guards">🛡️</td></tr>
-    ${r.order.map((p,i)=>`<tr class="${playing&&i===r.turn?'cur':''}"><td><span class="dot" style="display:inline-block;background:${colorOf(r,p)}"></span></td><td>${esc(nameOf(r,p))}</td><td><b>${r.status==='over'?vp(r,p):pubVP(r,p)}</b></td><td>${tot(s.hand[p])}</td><td>${s.dev[p].length}</td><td style="${s.longest===p?'color:var(--gold);font-weight:900':''}">${rl[p]||0}</td><td style="${s.army===p?'color:var(--gold);font-weight:900':''}">${s.knights[p]}</td></tr>`).join('')}</table>
-    <div class="muted" style="margin-top:4px">Gold = holds Longest Road / Strongest Guard (+2 each). 10 points wins.</div></div>`;
-  side+=`<div class="ibbox ibcost"><h3>Building costs</h3><div><span>🛤️ Road (0 pts)</span><span>${fmt(COST.road)}</span></div><div><span>🏠 Village (1)</span><span>${fmt(COST.village)}</span></div><div><span>🏰 Town (2)</span><span>${fmt(COST.town)}</span></div><div><span>📜 Progress card</span><span>${fmt(COST.card)}</span></div></div>`;
+  side+=`<div class="ibplayers">${r.order.map((p,i)=>{ const P=r.players[p]||{};
+    return `<div class="ibpl ${playing&&i===r.turn?'cur':''}" data-ibp="${p}" style="--pc:${colorOf(r,p)}"><div class="nm">${P.bot?'🤖 ':''}${esc(nameOf(r,p))}<small><span>🃏 ${tot(s.hand[p])}</span> · <span>📜 ${s.dev[p].length}</span> · <span style="${s.longest===p?'color:var(--gold);font-weight:900':''}">🛤️ ${rl[p]||0}</span> · <span style="${s.army===p?'color:var(--gold);font-weight:900':''}">🛡️ ${s.knights[p]}</span></small></div><div class="vp" title="points">${r.status==='over'?vp(r,p):pubVP(r,p)}</div></div>`; }).join('')}</div>
+    <div class="muted" style="font-size:12px;margin-top:-2px">Gold = Longest Road / Strongest Guard (+2 each). 10 points wins.</div>`;
+  const LG=r.log||[]; side+=`<div class="ibbox iblog">${LG.map((l,k)=>fx.big&&k===LG.length-1&&/^🎲/.test(l)?`<div class="ibreveal" style="animation-delay:${DICE_MS-fx.rollAge}ms">${esc(l)}</div>`:`<div>${esc(l)}</div>`).join('')}</div>`;
+  side+=`<div class="ibbox ibcost"><h3>Building costs</h3><div><span>🛤️ Road</span><span>${fmt(COST.road)}</span></div><div><span>🏠 Village (1)</span><span>${fmt(COST.village)}</span></div><div><span>🏰 Town (2)</span><span>${fmt(COST.town)}</span></div><div><span>📜 Progress card</span><span>${fmt(COST.card)}</span></div></div>`;
+  if(typeof window!=='undefined') setTimeout(()=>{ const lg=document.querySelector('.iblog'); if(lg) lg.scrollTop=lg.scrollHeight; },0);
   return `<div class="ibstage">${svg}<div class="ibside">${side}</div></div>`;
 }
 

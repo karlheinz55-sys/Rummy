@@ -3,7 +3,7 @@
 // move() for the one action it takes. Every action goes through the normal apply(), so bots
 // follow exactly the same rules as people.
 // Bots are ordinary players with r.players[pid].bot = 'easy' | 'medium' | 'hard'.
-import * as IB from './island.js?v=1';
+import * as IB from './island.js?v=2';
 import * as CQ from './conquest.js?v=1';
 import * as MJ from './mahjong.js?v=1';
 import * as PT from './property.js?v=2';
