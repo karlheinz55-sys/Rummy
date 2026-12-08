@@ -138,11 +138,13 @@
   .c3d{position:relative;border-radius:18px;overflow:hidden;touch-action:manipulation;background:radial-gradient(ellipse at 50% 40%,rgba(255,255,255,.1),rgba(0,0,0,.15))}
   .c3d canvas{display:block}
   .c3dmsg{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%) scale(.5);font:900 clamp(34px,6.5vw,70px)/1 Fredoka,system-ui,sans-serif;color:#fff;-webkit-text-stroke:3px #2a1a00;text-shadow:0 6px 0 #2a1a00,0 10px 24px rgba(0,0,0,.5);opacity:0;pointer-events:none;white-space:nowrap;letter-spacing:2px}
-  .c3dmsg.show.check{color:#ff4646;animation:c3pop 1.9s ease-out both}
-  .c3dmsg.show.mate{color:#f5c542;animation:c3stay 4.5s ease-out both}
-  .c3dmsg.show.draw{animation:c3stay 4.5s ease-out both}
-  @keyframes c3pop{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}25%{transform:translate(-50%,-50%) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-80%) scale(1)}}
-  @keyframes c3stay{0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}10%{opacity:1;transform:translate(-50%,-50%) scale(1.12)}16%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}
+  .c3dmsg.show.check{color:#ff4646}
+  .c3dmsg.show.mate{color:#f5c542}
+  #c3host{position:relative}
+  .c3ov{position:absolute;z-index:2;pointer-events:none}.c3ov button{pointer-events:auto}
+  .c3ov.tl{left:10px;top:6px}.c3ov.bl{left:10px;bottom:6px}.c3ov.br{right:10px;bottom:8px}
+  .c3ov .capt{background:rgba(0,0,0,.28);border-radius:12px;padding:2px 8px}.c3ov .capt:empty,.c3ov .capt:has(span:empty){display:none}
+  .c3ov.br .cbtns{flex-direction:column;align-items:stretch}.c3ov.br button{padding:7px 12px;font-size:14px;background:rgba(20,15,45,.7)}
   .cbtns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.cbtns button{padding:8px 14px}
 </style>
 <link rel="stylesheet" href="theme.css">
@@ -967,7 +969,7 @@ function yatzyView(r){
 let chessMode=LS.get('chessMode','3d'), C3=null, c3Loading=false, c3Failed=false;
 const chess3dOn=()=>chessMode==='3d'&&!c3Failed&&role==='table';
 function c3Load(){ if(C3||c3Loading||c3Failed) return; c3Loading=true;
-  import('./chess3d.js?v=1').then(M=>{
+  import('./chess3d.js?v=2').then(M=>{
     try{ C3=M.create({onTap:i=>chessTap(i),onSlow:()=>{ if(LS.get('c3keep',0)) return; if(C3) C3.lowGfx(); toast('3D was slow – switched to lighter graphics. Tap "2D board" if it is still slow.'); }});
     if(C3&&location.hostname==='localhost') window.__C3=C3;
     }catch(e){ console.warn(e); c3Failed=true; toast('3D board not available on this tablet – showing the 2D board'); }
@@ -978,11 +980,12 @@ if(window.FX) FX.addBusy(()=>!!C3&&chessMode==='3d'&&C3.busy()); // bots wait un
 function c3State(r){ const s=r.s, side=r.turn===0?'w':'b', playing=r.status==='playing', legal=playing?cLegal(s,side):[], lastLog=(r.log||[]).slice(-1)[0]||'';
   return {b:s.b,last:s.last||[],pick:cPick,targets:legal.filter(m=>m[0]===cPick).map(m=>m[1]),check:playing&&cInCheck(s,side),turn:side,
     over:r.status==='over'?{winner:r.winner?(r.order.indexOf(r.winner)===0?'w':'b'):null,mate:/CHECKMATE/.test(lastLog)}:null}; }
-function c3Size(){ const h=bsize(40), w=Math.min(Math.round(h*1.25),window.innerWidth-(window.innerWidth>900?330:24)); return [w,h]; }
+// the 3D board takes all the room it can: captured pieces and buttons sit on top of it in the corners
+function c3Size(){ const W=window.innerWidth, wide=W>900, w=W-(wide?330:28), h=Math.max(320,Math.min(window.innerHeight-(wide?215:300),Math.round(w*(wide?.9:1.08)))); return [w,h]; }
 function chessAfter(){ // put the persistent 3D canvas into the freshly rendered page
   if(!C3||!room||room.game!=='chess'||room.status==='lobby'||!chess3dOn()) return;
   const host=document.getElementById('c3host'); if(!host) return;
-  host.appendChild(C3.el); C3.size(...c3Size()); C3.update(c3State(room));
+  host.prepend(C3.el); C3.size(...c3Size()); C3.update(c3State(room));
 }
 async function chessTap(i){
   if(!room||room.status!=='playing'||room.game!=='chess') return;
@@ -996,7 +999,7 @@ function chessView(r){
   const capt3=(str,col)=>`<div class="capt"><span class="cp ${col}" style="font-size:26px">${[...(str||'')].sort((a,b)=>'qrbnp'.indexOf(a.toLowerCase())-'qrbnp'.indexOf(b.toLowerCase())).map(cGlyph).join('')}</span></div>`;
   const btns=`<div class="cbtns">${playing?`<button class="ghost" data-act="cdraw">🤝 Agree draw</button>`:''}${chess3dOn()&&C3?`<button class="ghost" data-act="c3flip">🔄 Turn board</button>`:''}${role==='table'&&!c3Failed?`<button class="ghost" data-act="c3mode">${chessMode==='3d'?'▦ 2D board':'✨ 3D battle board'}</button>`:''}</div>`;
   if(chess3dOn()){ c3Load();
-    if(C3){ const [w,h]=c3Size(); return `<div style="display:flex;flex-direction:column;gap:6px;align-items:center">${capt3(s.capB,'w')}<div id="c3host" style="width:${w}px;height:${h}px"></div>${capt3(s.capW,'b')}${btns}</div>`; } }
+    if(C3){ const [w,h]=c3Size(); return `<div id="c3host" style="width:${w}px;height:${h}px"><div class="c3ov tl">${capt3(s.capB,'w')}</div><div class="c3ov bl">${capt3(s.capW,'b')}</div><div class="c3ov br">${btns}</div></div>`; } }
   return chess2dView(r,bs,btns);
 }
 function chess2dView(r,bs,btns){

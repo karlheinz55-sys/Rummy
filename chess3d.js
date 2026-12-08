@@ -21,6 +21,8 @@ const lerpAng=(a,b,p)=>{ let d=((b-a)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI
 
 /* ---------------- shared geometry / materials ---------------- */
 const SPH=new THREE.SphereGeometry(1,18,12), BOX=new THREE.BoxGeometry(1,1,1), CYL=new THREE.CylinderGeometry(1,1,1,16);
+const PSCALE=1.22;                                 // characters are drawn a bit bigger than a square's worth
+const SHARED=new Set([SPH,BOX,CYL]);
 const PAL={
   w:{body:0xf4ead2, trim:0xd9a13b, acc:0x2f7de1, dark:0x7a5a34, beard:0xffffff},
   b:{body:0x3a3546, trim:0xbcc6d2, acc:0xd8343f, dark:0x1d1a24, beard:0x9aa0ab}};
@@ -44,7 +46,7 @@ function eyes(g,m,y,z,spread,r){ for(const s of [-1,1]){ mesh(SPH,m.eye,[s*sprea
 
 /* ---------------- the characters ---------------- */
 function makePiece(ch){
-  const side=cSide(ch), t=ch.toLowerCase(), m=mats(side), g=new THREE.Group(), body=new THREE.Group(); g.add(body);
+  const side=cSide(ch), t=ch.toLowerCase(), m=mats(side), g=new THREE.Group(), sc=new THREE.Group(), body=new THREE.Group(); sc.scale.setScalar(PSCALE); g.add(sc); sc.add(body);
   mesh(CYL,m.trim,[0,.05,0],[.37,.1,.37],body);                     // round plinth
   const arm=new THREE.Group(); let tip=null, kind='bonk';
   if(t==='p'){ kind='poke';
@@ -175,7 +177,8 @@ export function create({onTap=()=>{},onSlow=()=>{}}={}){
   const MK={last:mm(0xf5c542,.42),pick:mm(0x4fd05a,.6),dot:mm(0x1a1a1a,.4),ring:mm(0xff3b3b,.75),check:mm(0xff1a1a,.55)};
   const pieces=new Array(64).fill(null), pieceGroup=new THREE.Group(); scene.add(pieceGroup);
   let homeAng=0;            // when standing still every character turns to face the viewer (models face +z)
-  let flipped=false, camAng=0, camTarget=0, W=600, H=500;
+  let flipped=false, camAng=0, camTarget=0, W=600, H=500, zoom=1; const focus=new THREE.Vector3();
+  function focusTo(pt,z,ms=450){ const f0=focus.clone(), z0=zoom; return tween(ms,p=>{ focus.lerpVectors(f0,pt,p); zoom=z0+(z-z0)*p; }); }
 
   /* animation engine */
   let tweens=[], parts=[], shake=0, seqT0=0, running=false, queue=[], shownB=null, curB=null, lastSt=null, checkKey='', overKey='', toppled=false, pickBob=-1;
@@ -185,8 +188,11 @@ export function create({onTap=()=>{},onSlow=()=>{}}={}){
 
   function place(g,i){ const p=SQ(i); g.position.set(p.x,0,p.z); g.rotation.set(0,homeAng,0); g.scale.setScalar(1);
     const u=g.userData; u.body.position.set(0,0,0); u.body.rotation.set(0,0,0); u.body.scale.setScalar(1); u.arm.rotation.set(0,0,0); }
-  function snap(b){ for(let i=0;i<64;i++){ if(pieces[i]){ pieceGroup.remove(pieces[i]); pieces[i]=null; } const ch=b[i]; if(ch!=='.'){ const g=makePiece(ch); place(g,i); pieceGroup.add(g); pieces[i]=g; } }
-    toppled=false; }
+  // free a removed character's own geometry / cloned materials (shared ones stay) – keeps long games from slowing down
+  function drop(g){ if(!g) return; pieceGroup.remove(g); const keep=new Set(Object.values(MATS).flatMap(o=>Object.values(o)));
+    g.traverse(o=>{ if(!o.isMesh) return; if(!SHARED.has(o.geometry)) o.geometry.dispose(); if(!keep.has(o.material)) o.material.dispose(); }); }
+  function snap(b){ for(let i=0;i<64;i++){ if(pieces[i]){ drop(pieces[i]); pieces[i]=null; } const ch=b[i]; if(ch!=='.'){ const g=makePiece(ch); place(g,i); pieceGroup.add(g); pieces[i]=g; } }
+    toppled=false; focus.set(0,0,0); zoom=1; }
 
   // walk (or leap) a piece from where it stands to a point, facing where it goes, then face home again
   async function turnTo(g,ang,ms=140){ const a0=g.rotation.y; await tween(ms,p=>{ g.rotation.y=lerpAng(a0,ang,p); }); }
@@ -216,67 +222,95 @@ export function create({onTap=()=>{},onSlow=()=>{}}={}){
     await tween(750,p=>{ const s=p<.2?p/.2*1.25:1.25-.15*(p-.2); sp.scale.set(1.5*s,.75*s,1); sp.material.opacity=p<.7?1:1-(p-.7)/.3; sp.position.y=pos.y+1.1+p*.4; },lin);
     scene.remove(sp); sp.material.map.dispose(); sp.material.dispose(); }
   function flash(g){ g.traverse(o=>{ if(o.isMesh){ o.material=o.material.clone(); if(o.material.emissive){ o.material.emissive.set(0xff2020); o.material.emissiveIntensity=.9; } } }); }
-  function banner(text,cls){ msg.className='c3dmsg'; void msg.offsetWidth; msg.textContent=text; msg.className='c3dmsg show '+(cls||''); }
+  // banners are timed here (not with CSS animations, which restart every time the page re-adds the board)
+  let banT0=0, banDur=0;
+  function banner(text,cls){ msg.textContent=text; msg.className='c3dmsg show '+(cls||''); banT0=now(); banDur=cls==='check'?1900:4500; kick(); }
+  function paintBanner(t){ if(!banDur) return false; const p=(now()-banT0)/banDur;
+    if(p>=1){ banDur=0; msg.className='c3dmsg'; msg.textContent=''; msg.style.opacity=0; return false; }
+    const pop=p<.08?.4+p/.08*.75:p<.14?1.15-(p-.08)/.06*.15:1, fade=p<.08?p/.08:p>.75?1-(p-.75)/.25:1;
+    msg.style.opacity=fade; msg.style.transform=`translate(-50%,-50%) scale(${pop})`; return true; }
 
-  // a fight: attacker walks up, attacks in its own style, victim is knocked off the board, attacker takes the square
+  // break a beaten character into chunks that fly apart and bounce on the board
+  function shatter(V,dir){ const c=V.position.clone(), m=mats(V.userData.side), ms=[m.body,m.body,m.trim,m.acc,m.dark];
+    for(let k=0;k<26;k++){ const sz=.09+Math.random()*.12, q=new THREE.Mesh(BOX,ms[k%ms.length]); q.scale.setScalar(sz); q.castShadow=true;
+      q.position.set(c.x+(Math.random()-.5)*.4,.15+Math.random()*1.1,c.z+(Math.random()-.5)*.4);
+      const a=Math.random()*Math.PI*2, sp=1+Math.random()*2.5;
+      parts.push({m:q,chunk:true,size:sz,v:new THREE.Vector3(Math.cos(a)*sp+dir.x*3.5,2.5+Math.random()*4,Math.sin(a)*sp+dir.z*3.5),life:0,max:1.4+Math.random()*.6,spin:5+Math.random()*12}); scene.add(q); }
+    drop(V); kick(); }
+  function scorch(pos){ const m=new THREE.Mesh(new THREE.CircleGeometry(.5,28),new THREE.MeshBasicMaterial({color:0x140800,transparent:true,opacity:.55,depthWrite:false}));
+    m.rotation.x=-Math.PI/2; m.position.set(pos.x,.02,pos.z); scene.add(m);
+    tween(2600,p=>{ m.material.opacity=.55*(1-p); m.scale.setScalar(.6+p*.6); },lin).then(()=>{ scene.remove(m); m.geometry.dispose(); m.material.dispose(); }); }
+
+  // a fight: camera swoops in, attacker charges up, the victim strikes back and is blocked,
+  // then a two-blow combo in the attacker's own style and the victim is smashed to pieces
   async function fight(A,V,vsq,to){
     const tgt=SQ(vsq), start=A.position.clone(), dir=tgt.clone().sub(start); dir.y=0; const dist=dir.length(); dir.normalize();
-    const stop=tgt.clone().addScaledVector(dir,-.8), u=A.userData, arm=u.arm, b=u.body;
-    if(dist>.85) await walkTo(A,stop,{leap:u.kind==='kick',home:false}); else await turnTo(A,Math.atan2(dir.x,dir.z));
+    const stop=tgt.clone().addScaledVector(dir,-1), u=A.userData, arm=u.arm, b=u.body;
+    const zoomIn=focusTo(tgt.clone().addScaledVector(dir,-.5),.62,600);
+    if(dist>1.05) await walkTo(A,stop,{leap:u.kind==='kick',home:false,ms:u.kind==='kick'?null:Math.max(380,Math.min(900,dist*190))}); else await turnTo(A,Math.atan2(dir.x,dir.z));
+    await zoomIn;
     const base=A.position.clone(), vb=V.userData.body;
-    await turnTo(V,Math.atan2(-dir.x,-dir.z),160);
-    const lunge=(amt)=>A.position.copy(base).addScaledVector(dir,amt), hitPos=tgt.clone().add(new THREE.Vector3(0,.55,0));
-    const recoil=async(amt=.18)=>{ await tween(150,p=>{ vb.position.set(dir.x*amt*Math.sin(p*Math.PI),0,dir.z*amt*Math.sin(p*Math.PI)); vb.rotation.x=-.3*Math.sin(p*Math.PI); }); };
-    const hit=(word,snd,power=1)=>{ FXp(snd); sparks(hitPos,22,PCOL,power); pow(tgt,word); flash(V); shake=Math.max(shake,.12*power); };
-    switch(u.kind){
-      case 'poke':
-        await tween(200,p=>{ arm.rotation.x=1.45*p; });
-        FXp('swing'); await tween(110,p=>lunge(.2*p),out); recoil(.1); await tween(110,p=>lunge(.2*(1-p)));
-        FXp('swing'); await tween(110,p=>lunge(.3*p),out); hit('POW!','clang'); await recoil(.25);
-        await tween(200,p=>{ lunge(.3*(1-p)); arm.rotation.x=1.45*(1-p); }); break;
-      case 'slam':
-        await tween(220,p=>{ b.scale.set(1+.12*p,1-.2*p,1+.12*p); });
-        FXp('swing');
-        await tween(420,p=>{ b.scale.set(1,1,1); A.position.y=Math.sin(p*Math.PI)*1.2; lunge(.35*p); b.rotation.x=.5*Math.sin(p*Math.PI); },lin);
-        A.position.y=0; hit('WHAM!','boom',1.5); shake=.3;
-        await tween(220,p=>{ const s=Math.sin(p*Math.PI); b.scale.set(1+.18*s,1-.25*s,1+.18*s); });
-        await tween(220,p=>lunge(.35*(1-p))); break;
-      case 'kick':
-        await tween(260,p=>{ b.rotation.x=-.65*p; A.position.y=.15*p; });
-        FXp('swing');
-        await tween(130,p=>{ b.rotation.x=-.65+1.05*p; lunge(.32*p); A.position.y=.15*(1-p); },out);
-        hit('THUD!','thud',1.2); await recoil(.3);
-        await tween(260,p=>{ b.rotation.x=.4*(1-p); lunge(.32*(1-p)); }); break;
-      case 'zap':{
-        await tween(240,p=>{ arm.rotation.x=.95*p; });
-        A.updateMatrixWorld(true); const from=u.tip.getWorldPosition(new THREE.Vector3()), to2=hitPos.clone(), seg=to2.clone().sub(from);
-        const beam=new THREE.Mesh(CYL,new THREE.MeshBasicMaterial({color:PAL[u.side].acc,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false}));
-        beam.position.copy(from).addScaledVector(seg,.5); beam.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),seg.clone().normalize()); scene.add(beam);
-        FXp('zap'); sparks(to2,10,[0xffffff,PAL[u.side].acc]);
-        await tween(480,p=>{ const w=.05+.04*Math.random(); beam.scale.set(w,seg.length(),w); beam.material.opacity=.5+.5*Math.random(); vb.rotation.z=Math.sin(p*40)*.12; },lin);
-        scene.remove(beam); beam.material.dispose(); vb.rotation.z=0; hit('ZAP!','clang');
-        await recoil(.25); await tween(220,p=>{ arm.rotation.x=.95*(1-p); }); break; }
-      case 'magic':{
-        FXp('magic');
-        await tween(300,p=>{ arm.rotation.x=1.1*p; arm.rotation.y=p*Math.PI*2; });
-        A.updateMatrixWorld(true); const from=u.tip.getWorldPosition(new THREE.Vector3());
-        const orb=new THREE.Mesh(SPH,new THREE.MeshBasicMaterial({color:PAL[u.side].acc})); orb.scale.setScalar(.13); scene.add(orb);
-        const halo=new THREE.Mesh(SPH,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.35,blending:THREE.AdditiveBlending,depthWrite:false})); orb.add(halo); halo.scale.setScalar(1.8);
-        await tween(380,p=>{ orb.position.lerpVectors(from,hitPos,p); orb.position.y+=Math.sin(p*Math.PI)*.5; orb.rotation.y=p*10; if(Math.random()<.5) sparks(orb.position,1,[0xffffff,PAL[u.side].acc],.3); },lin);
-        scene.remove(orb); hit('KAPOW!','zap',1.3); sparks(hitPos,16,[PAL[u.side].acc,0xffffff],1.2);
-        await recoil(.3); await tween(220,p=>{ arm.rotation.x=1.1*(1-p); arm.rotation.y=0; }); break; }
-      default: // bonk
-        await tween(240,p=>{ arm.rotation.x=-1.3*p; b.rotation.x=-.12*p; });
-        FXp('swing');
-        await tween(140,p=>{ arm.rotation.x=-1.3+3*p; b.rotation.x=-.12+.3*p; lunge(.22*p); },out);
-        hit('BONK!','clang',1.2); await recoil(.3);
-        await tween(240,p=>{ arm.rotation.x=1.7*(1-p); b.rotation.x=.18*(1-p); lunge(.22*(1-p)); });
+    await turnTo(V,Math.atan2(-dir.x,-dir.z),140);
+    const lunge=(amt)=>A.position.copy(base).addScaledVector(dir,amt), hitPos=tgt.clone().add(new THREE.Vector3(0,.7,0));
+    const recoil=async(amt=.18)=>{ await tween(170,p=>{ const k=Math.sin(p*Math.PI); vb.position.set(dir.x*amt*k,0,dir.z*amt*k); vb.rotation.x=-.45*k; vb.rotation.z=.25*k*(Math.random()<.5?1:-1); }); };
+    // victim strikes back – blocked with a clang
+    FXp('swing');
+    await tween(160,p=>{ vb.position.set(-dir.x*.35*p,0,-dir.z*.35*p); vb.rotation.x=.3*p; },out);
+    FXp('clang'); sparks(base.clone().addScaledVector(dir,.5).add(new THREE.Vector3(0,.8,0)),14,[0xffffff,0x9ad7ff,0xffd34a],.7); shake=Math.max(shake,.12);
+    await Promise.all([tween(200,p=>{ vb.position.set(-dir.x*.35*(1-p),0,-dir.z*.35*(1-p)); vb.rotation.x=.3*(1-p); }), tween(200,p=>lunge(-.25*Math.sin(p*Math.PI)))]);
+    // the combo: a first blow that staggers, then the finisher
+    for(const final of [false,true]){
+      const P=final?1.6:.8;
+      const hit=async(word,snd)=>{ FXp(snd); sparks(hitPos,final?40:16,PCOL,P); shake=Math.max(shake,.16*P);
+        if(final){ pow(tgt,word); flash(V); await wait(110); } };     // tiny freeze on the big hit
+      switch(u.kind){
+        case 'poke':
+          await tween(170,p=>{ arm.rotation.x=1.45*p; });
+          for(let k=0;k<(final?3:2);k++){ FXp('swing'); await tween(90,p=>lunge(.3*p),out); if(k<(final?2:1)){ FXp('clang'); sparks(hitPos,6,PCOL,.5); recoil(.12); } await tween(80,p=>lunge(.3*(1-p))); }
+          await tween(90,p=>lunge(.42*p),out); await hit('POW!','clang'); break;
+        case 'slam':
+          await tween(200,p=>{ b.scale.set(1+.15*p,1-.25*p,1+.15*p); });
+          FXp('swing');
+          await tween(final?480:360,p=>{ b.scale.set(1,1,1); A.position.y=Math.sin(p*Math.PI)*(final?1.8:1); lunge(.45*p); b.rotation.x=.6*Math.sin(p*Math.PI); },lin);
+          A.position.y=0; await hit('WHAM!','boom'); if(final) shake=.45;
+          await tween(200,p=>{ const k=Math.sin(p*Math.PI); b.scale.set(1+.2*k,1-.3*k,1+.2*k); lunge(.45*(1-p)); }); break;
+        case 'kick':
+          await tween(230,p=>{ b.rotation.x=-.75*p; A.position.y=.2*p; });
+          FXp('swing');
+          await tween(120,p=>{ b.rotation.x=-.75+1.2*p; lunge(.45*p); A.position.y=.2*(1-p); },out);
+          await hit('THUD!','thud');
+          await tween(220,p=>{ b.rotation.x=.45*(1-p); lunge(.45*(1-p)); }); break;
+        case 'zap':{
+          await tween(200,p=>{ arm.rotation.x=.95*p; });
+          A.updateMatrixWorld(true); const from=u.tip.getWorldPosition(new THREE.Vector3()), seg=hitPos.clone().sub(from);
+          const beam=new THREE.Mesh(CYL,new THREE.MeshBasicMaterial({color:PAL[u.side].acc,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false}));
+          beam.position.copy(from).addScaledVector(seg,.5); beam.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),seg.clone().normalize()); scene.add(beam);
+          FXp('zap');
+          await tween(final?650:380,p=>{ const w=(final?.09:.05)+.05*Math.random(); beam.scale.set(w,seg.length(),w); beam.material.opacity=.5+.5*Math.random(); vb.rotation.z=Math.sin(p*45)*.2; if(Math.random()<.4) sparks(hitPos,2,[0xffffff,PAL[u.side].acc],.6); },lin);
+          scene.remove(beam); beam.material.dispose(); vb.rotation.z=0; await hit('ZAP!','clang');
+          await tween(200,p=>{ arm.rotation.x=.95*(1-p); }); break; }
+        case 'magic':{
+          FXp('magic');
+          await tween(260,p=>{ arm.rotation.x=1.1*p; arm.rotation.y=p*Math.PI*2; });
+          A.updateMatrixWorld(true); const from=u.tip.getWorldPosition(new THREE.Vector3());
+          const orb=new THREE.Mesh(SPH,new THREE.MeshBasicMaterial({color:PAL[u.side].acc})); orb.scale.setScalar(final?.2:.12); scene.add(orb);
+          const halo=new THREE.Mesh(SPH,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.35,blending:THREE.AdditiveBlending,depthWrite:false})); orb.add(halo); halo.scale.setScalar(1.8);
+          await tween(320,p=>{ orb.position.lerpVectors(from,hitPos,p); orb.position.y+=Math.sin(p*Math.PI)*.6; orb.rotation.y=p*10; if(Math.random()<.5) sparks(orb.position,1,[0xffffff,PAL[u.side].acc],.3); },lin);
+          scene.remove(orb); orb.material.dispose(); halo.material.dispose(); await hit('KAPOW!','zap'); sparks(hitPos,final?24:8,[PAL[u.side].acc,0xffffff],P);
+          await tween(200,p=>{ arm.rotation.x=1.1*(1-p); arm.rotation.y=0; }); break; }
+        default: // bonk
+          await tween(220,p=>{ arm.rotation.x=-1.4*p; b.rotation.x=-.15*p; });
+          FXp('swing');
+          await tween(120,p=>{ arm.rotation.x=-1.4+3.2*p; b.rotation.x=-.15+.35*p; lunge(.35*p); },out);
+          await hit('BONK!','clang');
+          await tween(220,p=>{ arm.rotation.x=1.8*(1-p); b.rotation.x=.2*(1-p); lunge(.35*(1-p)); });
+      }
+      if(!final) await recoil(.35);
     }
-    // knock the victim off the board, spinning
-    const v0=V.position.clone(), out3=dir.clone().multiplyScalar(2.6); FXp('hop');
-    await tween(650,p=>{ V.position.set(v0.x+out3.x*p,Math.sin(p*Math.PI)*1.8+p*.4,v0.z+out3.z*p); V.rotation.x=p*7; V.rotation.z=p*3; V.scale.setScalar(1-p*.85); },lin);
-    pieceGroup.remove(V);
-    await walkTo(A,tgt,{face:false});
+    // smash! the victim breaks apart and leaves a scorch mark
+    FXp('boom'); shatter(V,dir); scorch(tgt); shake=Math.max(shake,.35);
+    await wait(250);
+    await Promise.all([walkTo(A,tgt,{face:false}), focusTo(new THREE.Vector3(),1,700)]);
   }
 
   async function animateMove(ops){
@@ -294,7 +328,7 @@ export function create({onTap=()=>{},onSlow=()=>{}}={}){
       FXp('magic'); const Q=makePiece(ops.promo); place(Q,ops.main.to); Q.scale.setScalar(.01); pieceGroup.add(Q);
       sparks(SQ(ops.main.to).add(new THREE.Vector3(0,.6,0)),30,[0xffffff,0xffd34a,PAL[cSide(ops.promo)].acc]);
       await tween(300,p=>{ A.scale.setScalar(1-p); A.rotation.y+=.3; });
-      pieceGroup.remove(A); pieces[ops.main.to]=Q;
+      drop(A); pieces[ops.main.to]=Q;
       await tween(450,p=>{ Q.scale.setScalar(p<.7?p/.7*1.2:1.2-.2*(p-.7)/.3); Q.rotation.y=homeAng+(1-p)*Math.PI*2; },lin);
       place(Q,ops.main.to);
     }
@@ -329,7 +363,7 @@ export function create({onTap=()=>{},onSlow=()=>{}}={}){
       for(let k=0;k<3;k++){ sparks(new THREE.Vector3((Math.random()-.5)*6,3,(Math.random()-.5)*6),20,[0xff4b4b,0xffd34a,0x4fd05a,0x2f7de1,0xffffff],.9); }
       await Promise.all(winners.map((g,k)=>wait(k*60).then(()=>tween(700,p=>{ g.position.y=Math.abs(Math.sin(p*Math.PI*2))*.35; },lin))));
     }
-    else if(!st.over){ overKey=''; if(toppled) snap(st.b); if(/mate|draw/.test(msg.className)) msg.className='c3dmsg'; }
+    else if(!st.over){ overKey=''; if(toppled) snap(st.b); if(/mate|draw/.test(msg.className)){ banDur=0; msg.className='c3dmsg'; msg.style.opacity=0; } }
   }
 
   function paintMarks(st){
@@ -359,23 +393,26 @@ export function create({onTap=()=>{},onSlow=()=>{}}={}){
 
   /* render loop: full speed while something moves, slow otherwise */
   let raf=0, lastDraw=0, slowN=0, slowSum=0, slowDone=false, prevT=0;
-  function kick(){ if(!raf) raf=requestAnimationFrame(frame); }
-  function frame(t){ raf=0;
-    const active=tweens.length||parts.length||shake>0.001||running;
+  let dirty=true;
+  function kick(){ dirty=true; if(!raf) raf=requestAnimationFrame(frame); }
+  let frames=0;
+  function frame(t){ raf=0; frames++;
+    const ban=paintBanner(t), active=ban||tweens.length||parts.length||shake>0.001||running;
     const dt=Math.min(.05,(t-(prevT||t))/1000); prevT=t;
     for(const tw of tweens.slice()){ const p=Math.min(1,(t-tw.t0)/tw.dur); let bad=false; try{ tw.fn(tw.ez(Math.max(0,p))); }catch(e){ bad=true; console.warn('chess3d anim',e); } if(p>=1||bad){ tweens.splice(tweens.indexOf(tw),1); tw.res(); } }
     for(const q of parts.slice()){ q.life+=dt; q.v.y-=9*dt; q.m.position.addScaledVector(q.v,dt); q.m.rotation.x+=q.spin*dt; q.m.rotation.y+=q.spin*dt;
       if(q.m.position.y<.03){ q.m.position.y=.03; q.v.multiplyScalar(.5); q.v.y=Math.abs(q.v.y)*.3; }
-      q.m.material.opacity=1-Math.max(0,(q.life-q.max*.6)/(q.max*.4)); if(q.life>=q.max){ scene.remove(q.m); q.m.material.dispose(); parts.splice(parts.indexOf(q),1); } }
+      const fade=1-Math.max(0,(q.life-q.max*.6)/(q.max*.4)); if(q.chunk) q.m.scale.setScalar(q.size*fade); else q.m.material.opacity=fade;
+      if(q.life>=q.max){ scene.remove(q.m); if(!q.chunk) q.m.material.dispose(); parts.splice(parts.indexOf(q),1); } }
     for(const m of marks.children) if(m.userData.pulse) m.material.opacity=.35+.3*Math.sin(t/180);
     if(pickBob>=0&&pieces[pickBob]&&!running) pieces[pickBob].position.y=.12+.06*Math.sin(t/160);
     camAng+=(camTarget-camAng)*Math.min(1,dt*6);
-    const r=13.6*Math.max(1,1.32/(W/H)), sx=shake>0?(Math.random()-.5)*shake:0, sy=shake>0?(Math.random()-.5)*shake:0; shake*=.88; if(shake<.002) shake=0;
-    camera.position.set(Math.sin(camAng)*r*.62+sx,r*.78+sy,Math.cos(camAng)*r*.62); camera.lookAt(0,-.6,0);
-    const idle=!active&&Math.abs(camTarget-camAng)<.001;
-    if(!idle||t-lastDraw>90){ const t0=performance.now(); renderer.render(scene,camera); lastDraw=t;
+    const r=12.2*Math.max(1,1.3/(W/H))*zoom, sx=shake>0?(Math.random()-.5)*shake:0, sy=shake>0?(Math.random()-.5)*shake:0; shake*=.88; if(shake<.002) shake=0;
+    camera.position.set(focus.x+Math.sin(camAng)*r*.62+sx,r*.78+sy,focus.z+Math.cos(camAng)*r*.62); camera.lookAt(focus.x+Math.sin(camAng)*.38*zoom,-.6*zoom,focus.z+Math.cos(camAng)*.38*zoom);
+    const idle=!active&&Math.abs(camTarget-camAng)<.001, still=idle&&pickBob<0&&!(lastSt&&lastSt.check&&!lastSt.over)&&!dirty;
+    if(!idle||(!still&&t-lastDraw>90)||dirty){ dirty=false; const t0=performance.now(); renderer.render(scene,camera); lastDraw=t;
       if(active&&!slowDone&&!document.hidden){ slowSum+=dt; slowN++; if(slowN>=90){ slowDone=true; if(slowSum/slowN>.058) onSlow(); } } }
-    if(active||pickBob>=0||(lastSt&&lastSt.check)||!idle||el.isConnected) raf=requestAnimationFrame(frame);
+    if(!raf&&(active||!idle||el.isConnected)) raf=requestAnimationFrame(frame);   // (kick() may already have asked for the next frame)
   }
 
   canvas.addEventListener('click',e=>{
@@ -387,7 +424,7 @@ export function create({onTap=()=>{},onSlow=()=>{}}={}){
     const p=new THREE.Vector3(); if(ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),p)){ const c=Math.floor(p.x+4), r=Math.floor(p.z+4); if(c>=0&&c<8&&r>=0&&r<8) onTap(r*8+c); }
   });
 
-  if(location.hostname==='localhost') window.__c3dbg=()=>({raf,conn:el.isConnected,tw:tweens.map(t=>[t.dur,now()-t.t0]),running,tweens:tweens.length,queue:queue.length,shownB,lastB:lastSt&&lastSt.b,over:lastSt&&lastSt.over});
+  if(location.hostname==='localhost') window.__c3dbg=()=>({frames,objs:scene.children.length,mem:renderer.info.memory,raf,conn:el.isConnected,tw:tweens.map(t=>[t.dur,now()-t.t0]),running,tweens:tweens.length,queue:queue.length,shownB,lastB:lastSt&&lastSt.b,over:lastSt&&lastSt.over});
   return {
     el,
     size(w,h){ w=Math.round(w); h=Math.round(h); if(w===W&&h===H&&canvas.style.width) return; W=w; H=h; renderer.setSize(w,h); camera.aspect=w/h; camera.updateProjectionMatrix(); kick(); },
@@ -399,7 +436,7 @@ export function create({onTap=()=>{},onSlow=()=>{}}={}){
       if(!running) for(const g of pieces) if(g){ const a0=g.rotation.y; tween(500,p=>{ g.rotation.y=lerpAng(a0,homeAng,p); }); }
       kick(); },
     finish(){ finishAll(); },
-    sqToScreen(i){ const v=SQ(i).project(camera), rc=canvas.getBoundingClientRect(); return [rc.left+(v.x+1)/2*rc.width, rc.top+(1-v.y)/2*rc.height]; },
+    sqToScreen(i,y=0){ const v=SQ(i).setY(y).project(camera), rc=canvas.getBoundingClientRect(); return [rc.left+(v.x+1)/2*rc.width, rc.top+(1-v.y)/2*rc.height]; },
     lowGfx(){ if(lowGfx) return; lowGfx=true; renderer.setPixelRatio(1); renderer.shadowMap.enabled=false; sun.castShadow=false; kick(); },
   };
 }
