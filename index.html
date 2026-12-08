@@ -6,6 +6,11 @@
 <meta name="theme-color" content="#0b4d33">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Rummy Night">
 <title>Rummy Night</title>
 <style>
   :root{--felt:#0e5a3c;--felt2:#0a4430;--gold:#f5c542;--ink:#1b1b1b;--red:#c8202f;--panel:rgba(0,0,0,.22)}
@@ -1121,7 +1126,7 @@ function renderHome(){
   const pre=(new URLSearchParams(location.search).get('room')||'').toUpperCase();
   const tile=(art,title,text,go,attrs,tag='a')=>`<${tag} class="hubtile" ${attrs}>${gameArt(art)}<div class="ht"><b>${title}</b><span>${text}</span><div class="go">${go}</div></div></${tag}>`;
   $app.innerHTML=`<div class="wrap home">
-    <header class="hero">${rnLogo()}<div><h1>Rummy Night</h1><p>Cards, board games &amp; more for the whole table</p></div></header>
+    <header class="hero brand">${rnWordmark()}<h1 class="sr">Rummy Night</h1><p>Cards, board games, party games &amp; more for the whole table</p></header>
     <div class="homegrid">
       <div>
         <div class="panel"><h2>📱 Join a game</h2>

@@ -223,8 +223,46 @@ window.gameArt=function(key,fallback){
   const id='ga'+(++n);
   return `<svg class="gameart" viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${A[k]().replace('id="g"','id="'+id+'"').replace('url(#g)','url(#'+id+')')}</svg>`;
 };
-window.rnLogo=function(){
-  return `<svg class="logo" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="#ffd23f" ${SW}/><circle cx="50" cy="50" r="38" fill="#fff3c4"/>
-    ${card(40,50,-16,'A','S',30)}${card(60,48,12,'A','H',30)}${die(72,74,22,3,'#fff',14)}</svg>`;
+/* Rummy Night logo: night-sky badge with a crescent moon, a fanned hand of cards,
+   a die and a pawn. rnLogo() = badge only (also used for the app icon),
+   rnWordmark() = badge + "RUMMY NIGHT" lettering for the home screen. */
+let L=0;
+function badge(id,icon){
+  const sky=`<radialGradient id="${id}s" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#5a46d6"/><stop offset=".6" stop-color="#2e2486"/><stop offset="1" stop-color="#17134d"/></radialGradient>`;
+  const moonMask=`<mask id="${id}m"><rect width="120" height="120" fill="#fff"/><circle cx="91" cy="27" r="11.5" fill="#000"/></mask>`;
+  const glow=`<radialGradient id="${id}g" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffe680" stop-opacity=".55"/><stop offset="1" stop-color="#ffe680" stop-opacity="0"/></radialGradient>`;
+  const stars=[[24,40,2.2],[33,24,1.5],[58,17,1.8],[103,52,1.6],[18,62,1.3],[48,30,1.1]].map(([x,y,r])=>spark(x,y,r*2.2,'#fff')).join('');
+  return `<defs>${sky}${moonMask}${glow}<clipPath id="${id}c"><circle cx="60" cy="60" r="49"/></clipPath></defs>
+  ${icon?`<rect width="120" height="120" fill="#17134d"/>`:''}
+  <circle cx="60" cy="61" r="56" fill="#1f2440" opacity=".25"/>
+  <circle cx="60" cy="60" r="55" fill="#ffd23f" stroke="#1f2440" stroke-width="3.5"/>
+  <circle cx="60" cy="60" r="55" fill="none" stroke="#fff6c9" stroke-width="2" stroke-dasharray="1 7" opacity=".9"/>
+  <circle cx="60" cy="60" r="49" fill="url(#${id}s)" stroke="#1f2440" stroke-width="3"/>
+  <g clip-path="url(#${id}c)">
+    <circle cx="60" cy="118" r="44" fill="#0f5a3c"/><circle cx="60" cy="118" r="44" fill="none" stroke="#1d8a5c" stroke-width="3"/>
+    ${stars}
+    <circle cx="84" cy="32" r="22" fill="url(#${id}g)"/>
+    <circle cx="84" cy="32" r="13" fill="#ffd23f" mask="url(#${id}m)"/>
+  </g>
+  ${star(29,49,5.5,'#ffd23f')}
+  ${back(38,64,-26,28,'#e2364b')}${card(56,57,-8,'A','S',30)}${card(76,61,12,'K','H',30)}
+  ${die(85,88,21,5,'#ff5a5f',16)}${pawn(33,90,'#2ec4b6',1.05)}`;
+}
+window.rnLogo=function(icon){
+  const id='rnl'+(++L);
+  return `<svg class="logo" viewBox="0 0 120 120" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">${badge(id,icon)}</svg>`;
+};
+window.rnWordmark=function(){
+  const id='rnl'+(++L), F='font-family="Fredoka,Nunito,Arial Rounded MT Bold,Arial,sans-serif" font-weight="700" paint-order="stroke" stroke="#1f2440" stroke-linejoin="round"';
+  return `<svg class="wordmark" viewBox="0 0 400 138" role="img" aria-label="Rummy Night" xmlns="http://www.w3.org/2000/svg">
+    <defs><linearGradient id="${id}t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3a8"/><stop offset=".55" stop-color="#ffd23f"/><stop offset="1" stop-color="#ff9f1c"/></linearGradient></defs>
+    <g transform="translate(4 6)">${badge(id)}</g>
+    <g transform="rotate(-4 280 60)">
+      <text x="134" y="68" font-size="64" ${F} stroke-width="11" fill="#1f2440" transform="translate(3 4)">RUMMY</text>
+      <text x="134" y="68" font-size="64" ${F} stroke-width="9" fill="url(#${id}t)">RUMMY</text>
+      <text x="150" y="118" font-size="46" ${F} stroke-width="10" fill="#1f2440" letter-spacing="6" transform="translate(3 4)">NIGHT</text>
+      <text x="150" y="118" font-size="46" ${F} stroke-width="8" fill="#7ef0e2" letter-spacing="6">NIGHT</text>
+      ${star(352,104,9,'#ffd23f')}${spark(388,30,6,'#fff')}${spark(370,72,4,'#fff')}
+    </g></svg>`;
 };
 })();

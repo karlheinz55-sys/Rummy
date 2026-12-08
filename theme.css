@@ -68,3 +68,11 @@ input:focus{outline:none;border-color:var(--gold)!important}
 .pickgame .pick button{flex:1 1 130px}
 @media (max-width:500px){ .pickgame .gameart{width:64px} }
 @media (min-width:600px){ .wrap .hubtile.wide{display:grid;grid-template-columns:52% 1fr} .hubtile.wide .gameart{height:100%;aspect-ratio:auto;min-height:190px} .hubtile.wide .ht{padding:20px} }
+
+/* logo (art.js rnLogo / rnWordmark) */
+.hero .logo{width:84px;height:84px}
+.hero.brand{flex-direction:column;align-items:flex-start;gap:2px}
+.hero .wordmark{display:block;width:min(460px,94vw);height:auto;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35));overflow:visible}
+.hero.brand p{margin:0 0 0 6px}
+.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.toplogo .logo{display:block;width:34px;height:34px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))}

@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b4d33">
 <meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Rummy Night">
 <title>Solitaire – Rummy Night</title>
 <style>
   :root{--felt:#0e5a3c;--felt2:#0a4430;--gold:#f5c542;--ink:#1b1b1b;--red:#c8202f;--w:60px;--gap:8px}
@@ -80,13 +85,14 @@
 <body>
 <div class="top">
   <a href="index.html"><button>← Home</button></a>
-  <div class="title" id="title">Solitaire</div>
+  <span class="toplogo" id="toplogo"></span><div class="title" id="title">Solitaire</div>
   <span class="stats" id="stats"></span>
   <button id="undo">Undo</button>
   <button id="finish" class="gold" style="display:none">Finish</button>
   <button id="newbtn" class="gold">New</button>
 </div>
 <div id="board"></div>
+<script>document.getElementById("toplogo").innerHTML=rnLogo();</script>
 <div id="modal"></div>
 <div id="toast"></div>
 <div id="rules"></div>
