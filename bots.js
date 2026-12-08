@@ -4,7 +4,7 @@
 // follow exactly the same rules as people.
 // Bots are ordinary players with r.players[pid].bot = 'easy' | 'medium' | 'hard'.
 import * as IB from './island.js?v=2';
-import * as CQ from './conquest.js?v=1';
+import * as CQ from './conquest.js?v=2';
 import * as MJ from './mahjong.js?v=1';
 import * as PT from './property.js?v=2';
 import * as WD from './words.js?v=1';
@@ -43,7 +43,7 @@ export function delay(r,a){
   if(a.type==='ibMode') return 500;
   if(a.type==='ibDecline'||a.type==='ibAccept') return 1400;
   if(r.game==='tiles') return 1500;
-  if(r.game==='conquest') return a.type==='cqAttack'?1300:a.type==='cqPlace'?800:a.type==='cqTrade'?1200:900;
+  if(r.game==='conquest') return a.type==='cqAttack'?700:a.type==='cqPlace'?600:a.type==='cqTrade'?900:700; // the tablet's animations add their own time
   return 1000;
 }
 
