@@ -224,6 +224,9 @@ function norm(r){
   r.game=GAMES[r.game]?r.game:'snakes';
   r.players=r.players||{}; r.order=(r.order||[]).filter(p=>r.players[p]);
   r.log=r.log||[]; r.s=r.s||{};
+  // Firebase drops empty arrays, so a player who has played every tile loses their rack entry
+  if(r.game==='tiles'&&r.status!=='lobby'&&r.s.racks){ tNorm(r.s); }
+  if(r.game==='tiles'&&r.s.racks) r.order.forEach(p=>{ if(!Array.isArray(r.s.racks[p])) r.s.racks[p]=r.s.racks[p]?Object.values(r.s.racks[p]):[]; });
   return r;
 }
 const nameOf=(r,p)=>(r.players[p]&&r.players[p].name)||'?';
@@ -418,7 +421,7 @@ function tRun(ts){
 }
 const tFit=ts=>tGroup(ts)||tRun(ts);
 function tStart(r){ const s=r.s, p=r.order[r.turn]; s.baseT=JSON.stringify(s.table||[]); s.baseR=JSON.stringify(s.racks[p]||[]); s.tsel=[]; s.sel={}; }
-function tNorm(s){ s.table=(s.table||[]).filter(x=>x&&x.length); s.pool=s.pool||[]; s.racks=s.racks||{}; s.tsel=s.tsel||[]; s.sel=s.sel||{}; s.opened=s.opened||{}; }
+function tNorm(s){ s.table=(s.table||[]).filter(x=>x&&x.length).map(x=>Array.isArray(x)?x:Object.values(x)); s.pool=s.pool||[]; s.racks=s.racks||{}; s.tsel=s.tsel||[]; s.sel=s.sel||{}; s.opened=s.opened||{}; }
 function tChanged(s,p){ return JSON.stringify(s.table)!==s.baseT || JSON.stringify(s.racks[p])!==s.baseR; }
 function tSelected(r,p){ const s=r.s; return {rack:(s.sel[p]||[]).filter(t=>s.racks[p].includes(t)), table:(s.tsel||[]).filter(t=>s.table.some(x=>x.includes(t)))}; }
 function tTake(r,p,list){ // remove tiles from rack/table, return them
@@ -456,6 +459,8 @@ function tilesApply(r,pid,a){
         const idx=s.table.findIndex(x=>JSON.stringify(x)===JSON.stringify(keep));
         if(idx>=0) s.table[idx]=tSort([...keep,...list]); else s.table.push(tSort([...keep,...list]));
       } else { tTake(r,pid,list); s.table.push(tSort(list)); }
+      // Last tile played and every set is good: the round ends straight away
+      if(!s.racks[pid].length && s.table.every(x=>tFit(x))){ try{ return tDone(r,pid); }catch(e){} }
       return r; }
     case 'toRack':{
       const base=JSON.parse(s.baseR), back=(s.tsel||[]).filter(t=>base.includes(t));
@@ -463,8 +468,9 @@ function tilesApply(r,pid,a){
       tTake(r,pid,back); s.racks[pid].push(...back); return r; }
     case 'reset': s.table=JSON.parse(s.baseT); s.racks[pid]=JSON.parse(s.baseR); s.tsel=[]; s.sel[pid]=[]; return r;
     case 'draw':{
+      const back=JSON.parse(s.baseR).filter(t=>!s.racks[pid].includes(t)).length;
       s.table=JSON.parse(s.baseT); s.racks[pid]=JSON.parse(s.baseR);
-      if(s.pool.length){ s.racks[pid].push(s.pool.pop()); addLog(r,`${me} drew a tile.`); s.passes=0; }
+      if(s.pool.length){ s.racks[pid].push(s.pool.pop()); addLog(r,back?`${me} took back ${back} tile${back>1?'s':''} and drew a tile.`:`${me} drew a tile.`); s.passes=0; }
       else { addLog(r,`${me} passed (no tiles left).`); s.passes=(s.passes||0)+1;
         if(s.passes>=r.order.length){ // nobody can play and the pool is empty: fewest points left wins
           const pts=r.order.map(p=>tPoints(s.racks[p])), low=Math.min(...pts), w=r.order[pts.indexOf(low)];
@@ -641,8 +647,8 @@ const RULES={
     '<b>Opening:</b> your first play must be new sets from your own tiles worth <b>30+ points</b> (add up the numbers).',
     'After you\'ve opened you can rearrange anything on the table – split runs, add to groups, move tiles between sets – as long as every set is valid when you finish.',
     '<b>How to play on the tablet:</b> select tiles on your phone and/or tap tiles on the table, then tap <b>＋</b> on a set to add them, or <b>New set</b>. Tap <b>✓ Done</b> to end your turn.',
-    'Can\'t or don\'t want to play? Tap <b>Draw tile</b>. <b>Undo turn</b> puts everything back.',
-    'First to empty their rack wins the round and scores everyone else\'s leftover tiles (joker = 30). Others lose their leftover points.','If the pile runs out and everyone passes in a row, the player with the <b>fewest points left</b> wins the round.'],
+    'Can\'t or don\'t want to play? Tap <b>Draw tile</b> (any tiles you laid this turn go back to your rack first). <b>Undo turn</b> puts everything back.',
+    'First to empty their rack wins the round straight away and scores everyone else\'s leftover tiles (joker = 30). Others lose their leftover points.','If the pile runs out and everyone passes in a row, the player with the <b>fewest points left</b> wins the round.'],
   yatzy:['5 dice, 15 boxes on the scorecard. Everyone gets 15 turns.',
     'On your turn tap <b>Roll</b> on your phone. Tap dice to <b>hold</b> them (gold), then roll the rest again. You get up to <b>3 rolls</b>.',
     'Then pick a box: tap a <b>gold number</b> on the tablet scorecard (or the list on your phone). Every turn you must fill one box – if nothing fits you score 0 in a box of your choice.',
@@ -863,9 +869,9 @@ function tilesView(r){
   const s=r.s; tNorm(s); const cur=r.order[r.turn], playing=r.status==='playing';
   const sel=tSelected(r,cur), tsel=new Set(sel.table), nSel=sel.rack.length+sel.table.length;
   const tw=window.innerWidth>900?50:38;
-  let info='';
+  let info='', played=[];
   if(playing){
-    const base=JSON.parse(s.baseR||'[]'), played=base.filter(t=>!s.racks[cur].includes(t));
+    const base=JSON.parse(s.baseR||'[]'); played=base.filter(t=>!(s.racks[cur]||[]).includes(t));
     if(!s.opened[cur]){ const pts=s.table.filter(x=>x.every(t=>played.includes(t))).reduce((a,x)=>{const f=tFit(x);return a+(f?f.vals.reduce((b,v)=>b+v,0):0);},0); info=`Opening: <b>${pts}</b> / 30 points · `; }
     info+=`Selected: <b>${sel.rack.length}</b> from rack, <b>${sel.table.length}</b> from table · Played this turn: <b>${played.length}</b>`;
   }
@@ -874,7 +880,7 @@ function tilesView(r){
       <button class="${nSel?'glow':''}" data-act="newSet">➕ New set</button>
       <button class="ghost" data-act="toRack">↩ Back to rack</button>
       <button class="ghost" data-act="tReset">⟲ Undo turn</button>
-      <button class="ghost" data-act="tDraw">🂠 Draw tile (${s.pool.length})</button>
+      <button class="ghost" data-act="tDraw">🂠 ${played.length?'Take back &amp; draw':'Draw tile'} (${s.pool.length})</button>
       <button data-act="tDone" style="background:#2fae4e;color:#fff">✓ Done</button></div><div class="muted" style="text-align:center">${info}</div>`:'';
   return `<div class="tilestable" style="--tw:${tw}px">${ctrl}<div class="tsets">${sets||'<div class="muted">The table is empty – the first player to open puts sets here.</div>'}</div></div>`;
 }
@@ -979,7 +985,7 @@ function renderPlayer(){
     const rack=s.racks[pid]||[], sel=new Set(s.sel[pid]||[]);
     const sorted=[...rack].sort(tSortMode==='colour'?(a,b)=>(TCOL.indexOf(tCol(a))-TCOL.indexOf(tCol(b)))||tNum(a)-tNum(b):(a,b)=>(tNum(a)||99)-(tNum(b)||99)||TCOL.indexOf(tCol(a))-TCOL.indexOf(tCol(b)));
     const tw=Math.min(Math.floor((window.innerWidth-60)/7),58);
-    small=myTurn?(s.opened[pid]?'Select tiles, then tap ＋ or New set on the tablet':'Open with 30+: select a set, tap New set on the tablet'):'You can plan while you wait';
+    small=myTurn?(s.opened[pid]?'Select tiles, then tap ＋ or New set on the tablet':'Open with 30+: select a set, tap New set on the tablet'):r.status==='over'?'Round over – see the tablet':'You can plan while you wait';
     controls=`<div class="rack" style="--tw:${tw}px">${sorted.map(t=>tileHTML(t,{cls:sel.has(t)?'tsel':'',attrs:`data-act="rsel" data-id="${t}"`})).join('')||'<span>Empty!</span>'}</div>
       <div class="row"><button class="ghost" data-act="tSort">Sort: ${tSortMode==='colour'?'colour':'number'}</button><button class="ghost" data-act="rClear" ${sel.size?'':'disabled'}>Clear</button></div>
       <div class="muted" style="text-align:center">${rack.length} tiles · ${s.opened[pid]?'Opened ✓':'Not opened yet (need 30)'} · ${r.players[pid].score||0} pts · ${sel.size} selected</div>`;
