@@ -200,6 +200,7 @@
 </style>
 <link rel="stylesheet" href="theme.css">
 <script src="art.js"></script>
+<script src="rooms.js?v=1"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -2487,8 +2488,8 @@ function renderHome(){
       <div>
         <div class="panel"><h2>📱 Join a game</h2>
           <p class="muted">On your phone: type your name and the 4-letter code shown on the tablet.</p>
-          <input id="name" placeholder="Your name" maxlength="14" value="${esc(LS.get('rummyName',''))}">
-          <input id="code" placeholder="Room code (4 letters)" maxlength="4" autocapitalize="characters" value="${esc(pre)}">
+          <input id="name" placeholder="Your name" maxlength="14" autocomplete="off" value="${esc(rnKeep('name',LS.get('rummyName','')))}">
+          <input id="code" placeholder="Room code (4 letters)" maxlength="4" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" value="${esc(rnKeep('code',pre))}">
           <button class="big" data-act="join">Join game</button></div>
       </div>
       <div>
@@ -2551,7 +2552,7 @@ function renderPlayer(){
   updateTimers();
 }
 function render(){ if(!db) return; if(!role||!code) return renderHome(); if(!room){ $app.innerHTML=`<div class="wrap"><div class="panel"><h2>Room closed</h2><button class="big" data-act="home">Back</button></div></div>`; return; } role==='table'?renderTable():renderPlayer(); }
-let rsT=null; window.addEventListener('resize',()=>{ clearTimeout(rsT); rsT=setTimeout(render,200); });
+let rsT=null; window.addEventListener('resize',()=>{ clearTimeout(rsT); rsT=setTimeout(()=>{ if(!rnTyping()) render(); },200); });
 
 /* ---- clock: timers, auto-advance ---- */
 let tickBusy=false, lastTick=0;
@@ -2575,12 +2576,11 @@ document.addEventListener('click',async e=>{
       act(d); return; }
     case 'rules': showRules=!showRules; render(); return;
     case 'voice': voiceOn=!voiceOn; LS.set('partyVoice',voiceOn); if(voiceOn) speak('Voice on'); render(); return;
-    case 'create':{ try{ let c; for(let i=0;i<10;i++){ c=genCode(); const s=await FB.get(FB.ref(db,`rooms/p_${c}`)); if(!s.exists()) break; }
+    case 'create':{ try{ let c; for(let i=0;i<10;i++){ c=genCode(); if(!(await rnCodeTaken(FB,db,c))) break; }
       await FB.set(FB.ref(db,`rooms/p_${c}`),{g:{created:Date.now(),status:'lobby',game:'halfmin'}}); role='table'; LS.set('partySession',{role,code:c}); keepAwake(); speak('Party room ready'); connect(c); }catch(e){ toast("Couldn't create the room: "+e.message); } return; }
     case 'join':{ const name=document.getElementById('name').value.trim(), c=document.getElementById('code').value.trim().toUpperCase();
       if(!name) return toast('Enter your name'); if(c.length!==4) return toast('Enter the 4-letter room code');
-      LS.set('rummyName',name); gRef=FB.ref(db,`rooms/p_${c}/g`); role='player';
-      if(await act({type:'join',name})){ LS.set('partySession',{role,code:c}); connect(c); } else role=null; return; }
+      document.activeElement&&document.activeElement.blur(); await joinRoom(name,c); return; }
     case 'home': case 'exit': case 'close':
       if(a==='close'){ if(Date.now()-closeArmed>3000){ closeArmed=Date.now(); return toast('Tap "Close room" again to end it for everyone'); } await FB.set(FB.ref(db,`rooms/p_${code}`),null); }
       if(unsub) unsub(); if(unsubInk) unsubInk(); unsub=unsubInk=null; role=null; code=null; room=null; LS.del('partySession'); history.replaceState(null,'',location.pathname); render(); return;
@@ -2606,9 +2606,21 @@ document.addEventListener('click',async e=>{
     default: if(LOCAL[a]) LOCAL[a](el);
   }
 });
+// Join a party room; if the code belongs to a card or board room, go to that page instead.
+async function joinRoom(name,c){
+  LS.set('rummyName',name);
+  const where=await rnFindRoom(FB,db,c);
+  if(!where) return toast(`No room called ${c} – check the code on the tablet`);
+  if(where.kind!=='party'){ location.href=`${where.page}?room=${c}&join=1`; return; }
+  gRef=FB.ref(db,`rooms/p_${c}/g`); role='player';
+  if(await act({type:'join',name})){ LS.set('partySession',{role,code:c}); history.replaceState(null,'',location.pathname); connect(c); } else role=null;
+}
 (async()=>{
   try{ await initFirebase(); }catch(e){ $app.innerHTML=`<div class="wrap"><div class="panel">Couldn't load: ${esc(e.message)}</div></div>`; return; }
-  const s=LS.get('partySession',null); if(s&&s.code){ role=s.role; if(role==='table') keepAwake(); connect(s.code); } else render();
+  const s=LS.get('partySession',null), aj=rnAutoJoin();
+  if(aj&&!(s&&s.code===aj.code)){ LS.del('partySession'); render(); await joinRoom(aj.name,aj.code); return; }
+  if(aj) history.replaceState(null,'',location.pathname);
+  if(s&&s.code){ role=s.role; if(role==='table') keepAwake(); connect(s.code); } else render();
 })();
 </script>
 </body>

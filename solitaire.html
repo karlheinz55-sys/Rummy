@@ -490,7 +490,7 @@ $('modal').addEventListener('click',e=>{
   if(b&&b.dataset.g){ $('modal').innerHTML=''; newGame(b.dataset.g,b.dataset.v); }
   else if((b&&b.dataset.close)||e.target.id==='pk'){ $('modal').innerHTML=''; }
 });
-window.addEventListener('resize',()=>S&&render());
+window.addEventListener('resize',()=>{ const a=document.activeElement; if(S&&!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) render(); });
 setInterval(updateStats,1000);
 try{ const s=JSON.parse(localStorage.getItem('soliState')); if(s&&s.tab){ S=s; S.hist=S.hist||[]; render(); if(S.won||S.lost) showPicker(); } else showPicker(); }catch{ showPicker(); }
 </script>

@@ -136,6 +136,7 @@
 </style>
 <link rel="stylesheet" href="theme.css">
 <script src="art.js"></script>
+<script src="rooms.js?v=1"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -1130,9 +1131,9 @@ function renderHome(){
     <div class="homegrid">
       <div>
         <div class="panel"><h2>📱 Join a game</h2>
-          <p class="muted">On your phone: type your name and the 4-letter code shown on the tablet.</p>
-          <input id="name" placeholder="Your name" maxlength="14" value="${esc(LS.get('rummyName',''))}">
-          <input id="code" placeholder="Room code (4 letters)" maxlength="4" autocapitalize="characters" value="${esc(pre)}">
+          <p class="muted">On your phone: type your name and the 4-letter code shown on the tablet. Works for every game: cards, board games and party games.</p>
+          <input id="name" placeholder="Your name" maxlength="14" autocomplete="off" value="${esc(rnKeep('name',LS.get('rummyName','')))}">
+          <input id="code" placeholder="Room code (4 letters)" maxlength="4" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" value="${esc(rnKeep('code',pre))}">
           <button class="big" data-act="join">Join game</button></div>
       </div>
       <div>
@@ -1365,7 +1366,7 @@ document.addEventListener('click',async e=>{
     case 'rules': showRules=!showRules; render(); return;
     case 'create':{
       let c;
-      for(let i=0;i<10;i++){ c=genCode(); const s=await FB.get(FB.ref(db,'rooms/'+c)); if(!s.exists()) break; }
+      for(let i=0;i<10;i++){ c=genCode(); if(!(await rnCodeTaken(FB,db,c))) break; }
       await FB.set(FB.ref(db,'rooms/'+c),{created:Date.now(),status:'lobby',round:0,game:'standard'});
       role='table'; LS.set('rummySession',{role,code:c}); keepAwake(); connect(c); return;
     }
@@ -1374,9 +1375,8 @@ document.addEventListener('click',async e=>{
       const c=document.getElementById('code').value.trim().toUpperCase();
       if(!name) return toast('Enter your name');
       if(c.length!==4) return toast('Enter the 4-letter room code');
-      LS.set('rummyName',name);
-      roomRef=FB.ref(db,'rooms/'+c);
-      if(await act({type:'join',name})){ role='player'; LS.set('rummySession',{role,code:c}); connect(c); }
+      document.activeElement&&document.activeElement.blur();
+      await joinRoom(name,c);
       return;
     }
     case 'home': case 'exit': case 'close':
@@ -1427,10 +1427,21 @@ document.addEventListener('click',async e=>{
   }
 });
 
+// One join box for everything: find out whether the code is a card, board or party room.
+async function joinRoom(name,c){
+  LS.set('rummyName',name);
+  const where=await rnFindRoom(FB,db,c);
+  if(!where) return toast(`No room called ${c} – check the code on the tablet`);
+  if(where.kind!=='cards'){ toast(`Joining the ${where.label}…`); location.href=`${where.page}?room=${c}&join=1`; return; }
+  roomRef=FB.ref(db,'rooms/'+c);
+  if(await act({type:'join',name})){ role='player'; LS.set('rummySession',{role,code:c}); history.replaceState(null,'',location.pathname); connect(c); }
+}
 /* ---------- boot ---------- */
 (async()=>{
   try{ await initFirebase(FIREBASE_CONFIG); }catch(e){ $app.innerHTML=`<div class="wrap"><div class="panel">Couldn't load Firebase: ${esc(e.message)}</div></div>`; return; }
-  const s=LS.get('rummySession',null);
+  const s=LS.get('rummySession',null), aj=rnAutoJoin();
+  if(aj&&!(s&&s.code===aj.code)){ LS.del('rummySession'); render(); await joinRoom(aj.name,aj.code); return; }
+  if(aj) history.replaceState(null,'',location.pathname);
   if(s&&s.code){ role=s.role; if(role==='table') keepAwake(); connect(s.code); }
   else render();
 })();
