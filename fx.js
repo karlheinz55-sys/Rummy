@@ -10,6 +10,7 @@
 //   FX.lines(id, logArray)               log lines that are new since the last call ([] the first time)
 //   FX.recent(id, value, ms)             {prev,value,age} if value changed less than ms ago, else null
 //   FX.busy()                            true while dice tumble / tokens walk / queued sounds wait (bots wait for it)
+//   FX.addBusy(fn)                       also count as busy while fn() is true (a game's own animations)
 // board.html calls FX.setRender(render) once and FX.setup(on) each render (on = tablet showing an FX game).
 (function(){
   if(typeof window==='undefined') return;
@@ -129,7 +130,9 @@
     if(changed&&renderFn) renderFn();
     if(next<Infinity) walkTimer=setTimeout(()=>{ walkTimer=null; tick(); },Math.max(16,next-now())); }
   const animBusy=()=>FX.rolling()||[...walk.values()].some(w=>w.shown!==w.target);
-  FX.busy=()=>animBusy()||queue.length>0;
+  // games with their own animations register a check here so bots wait for them too
+  const busyFns=[]; FX.addBusy=fn=>{ if(!busyFns.includes(fn)) busyFns.push(fn); };
+  FX.busy=()=>animBusy()||queue.length>0||busyFns.some(f=>{ try{ return f(); }catch{ return false; } });
 
   /* ---------------- styles ---------------- */
   const st=document.createElement('style'); st.textContent=`
