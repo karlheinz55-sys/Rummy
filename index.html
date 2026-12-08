@@ -133,6 +133,15 @@
   .hint{text-align:center;font-size:14px;opacity:.85;min-height:20px;padding:6px}
   .bar{display:flex;gap:8px;flex-wrap:wrap}
   .bar button{flex:1;padding:11px 8px;font-size:14px}
+  /* tablet player's hand */
+  .tabhand{background:var(--panel);border-radius:16px;padding:10px 12px;margin:8px 0;border:3px solid transparent}
+  .tabhand.mine{border-color:var(--gold)}
+  .tabhand .th-top{display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:15px}
+  .tabhand .staged{padding:0}
+  .tabhand .hand{padding:20px 2px 8px;margin-top:0}
+  .tabhand .hand .card{--w:66px}
+  .tabhand .hand.many .card{--w:56px}
+  @media (max-width:899px){ .tabhand .hand .card{--w:min(9vw,56px)} .tabhand .hand.many .card{--w:min(8vw,48px)} }
 </style>
 <link rel="stylesheet" href="theme.css">
 <script src="art.js"></script>
@@ -546,6 +555,13 @@ function apply(r,pid,a){
       const id='bot_'+Math.random().toString(36).slice(2,8);
       r.players[id]={name:'🤖 '+nm,score:0,bot:BOT_LEVELS[a.level]?a.level:'medium'}; r.order.push(id); return r;
     }
+    case 'addLocal':{
+      if(r.status!=='lobby') throw new Error('Add players in the lobby');
+      if(r.order.length>=6) throw new Error('Table is full (6 players max)');
+      if(localOf(r)) throw new Error('Someone is already playing on the tablet');
+      const id='tab_'+Math.random().toString(36).slice(2,8);
+      r.players[id]={name:String(a.name||'Me').trim().slice(0,14)||'Me',score:0,local:true}; r.order.push(id); return r;
+    }
     case 'botLevel':{
       if(r.status!=='lobby') throw new Error('Change difficulty in the lobby');
       if(!isBot(r,a.pid)) throw new Error('Not a computer player');
@@ -562,6 +578,7 @@ function apply(r,pid,a){
       return r;
     case 'start': case 'next':
       if(r.status==='gameover') throw new Error('Game over – start a new game');
+      if(localOf(r)&&r.order.some(p=>!isLocal(r,p)&&!isBot(r,p))) throw new Error("The tablet player's cards show on the tablet, so it's only against computer players. Remove the tablet player, or the phone players");
       deal(r); return r;
     case 'newgame':
       r.order.forEach(p=>r.players[p].score=0);
@@ -761,6 +778,9 @@ const botStats={safe:0};
 const BOT_NAMES=['Ruby','Max','Zola','Kiki','Bongi','Pip'];
 const BOT_LEVELS={easy:'Easy',medium:'Medium',hard:'Hard'};
 const isBot=(r,p)=>!!(r.players[p]&&r.players[p].bot);
+// one person can play on the tablet itself (hand shown on the tablet) – only with computer opponents
+const isLocal=(r,p)=>!!(r.players[p]&&r.players[p].local);
+const localOf=r=>r.order.find(p=>isLocal(r,p))||null;
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
 const chance=x=>Math.random()<x;
 const argBest=(a,f)=>{ let b=null,bs=-Infinity; for(const x of a){ const s=f(x); if(s>bs){bs=s;b=x;} } return b; };
@@ -1086,7 +1106,7 @@ function connect(c){
   },err=>toast('Database error: '+err.message));
 }
 // asTurn: the tablet acts for whoever's turn it is
-async function act(a,asTurn=false){
+async function act(a,asTurn=false,as=null){
   let err=null;
   try{
     const res=await FB.runTransaction(roomRef,cur=>{
@@ -1094,7 +1114,7 @@ async function act(a,asTurn=false){
       if(cur===null) return null;
       try{
         const r=norm(structuredClone(cur));
-        const who=asTurn?r.order[r.turn]:pid;
+        const who=as||(asTurn?r.order[r.turn]:pid);
         return JSON.parse(JSON.stringify(apply(r,who,a)));
       }catch(e){ err=e.message; return; }
     });
@@ -1172,6 +1192,12 @@ function lobbyHTML(r){
     <p class="muted" style="margin-top:0">Short of players? Add computer players to fill the seats – for example 2 phones + 2 computers. They play their turns on the tablet. Tap a computer player's level above to change it.</p>
     <div class="row">${Object.entries(BOT_LEVELS).map(([k,l])=>`<button class="chip" data-act="addBot" data-l="${k}" ${n>=6?'disabled':''}>＋ ${l}</button>`).join('')}</div>
   </div>
+  <div class="panel">
+    <h2>🖐 Play on the tablet</h2>
+    ${localOf(r)?`<p style="margin-top:0"><b>${esc(nameOf(r,localOf(r)))}</b> plays on this tablet – your cards show at the bottom of the table. Only computer players can join you (they don't peek).</p>`
+      :`<p class="muted" style="margin-top:0">Playing alone against the computer? Skip the phone – your cards show on the tablet.</p>
+    <div class="row" style="justify-content:flex-start"><input id="tabName" placeholder="Your name" maxlength="14" autocomplete="off" style="max-width:220px;margin:0" value="${esc(rnKeep('tabName',LS.get('rummyName','')))}"><button data-act="addLocal" ${n>=6?'disabled':''}>🖐 Play on this tablet</button></div>`}
+  </div>
   <div class="panel" style="text-align:center">
     <p>On each phone open <b>${esc(location.host+location.pathname)}</b> and enter code <b style="color:var(--gold);font-size:26px;letter-spacing:3px">${code}</b></p>
     <div class="row"><button class="ghost" data-act="rules">How to play ${esc(g.name)}</button>
@@ -1212,9 +1238,10 @@ function renderTable(){
   const r=room, g=G(r);
   const askable=g.fish&&r.status==='playing'&&r.phase==='ask'&&(r.sel[r.order[r.turn]]||[]).length===1;
   const chips=r.order.map((p,i)=>`<div class="pchip ${r.status==='playing'&&r.turn===i?'turn':''} ${askable&&r.turn!==i?'ask':''}" ${g.fish&&r.status==='playing'&&r.turn!==i?`data-act="ask" data-p="${p}"`:''}>
-      <div class="n">${esc(nameOf(r,p))}${r.opened[p]?' ✓':''}${g.clash&&r.status==='playing'&&r.hands[p].length===1?' <span style="color:var(--gold)">📣 1 card!</span>':''}</div>
+      <div class="n">${isLocal(r,p)?'🖐 ':''}${esc(nameOf(r,p))}${r.opened[p]?' ✓':''}${g.clash&&r.status==='playing'&&r.hands[p].length===1?' <span style="color:var(--gold)">📣 1 card!</span>':''}</div>
       ${g.fish&&r.status!=='lobby'?`<div class="books">📚 ${(r.books[p]||[]).length} ${(r.books[p]||[]).join(' ')}</div>`:''}
       <div class="muted">${r.status==='lobby'?'ready':(r.hands[p].length+' cards')} · ${r.players[p].score} ${scoreLabel(r)}</div>
+      ${isLocal(r,p)?'<div class="muted">On this tablet</div>':''}
       ${isBot(r,p)?`<div class="muted">Computer · ${r.status==='lobby'?`<button class="ghost" style="padding:3px 8px;font-size:12px" data-act="botLevel" data-p="${p}">${BOT_LEVELS[r.players[p].bot]||'Medium'} ▸</button>`:(BOT_LEVELS[r.players[p].bot]||'Medium')}</div>`:''}
       ${r.status==='lobby'?`<button class="ghost" style="padding:4px 8px;margin-top:4px;font-size:12px" data-act="kick" data-p="${p}">remove</button>`:''}
     </div>`).join('');
@@ -1238,6 +1265,7 @@ function renderTable(){
       else if(sel.length>1) sub=`${sel.length} cards selected – tap Lay down, or tap a meld to add them`;
       else if(needOpen&&staged.length) sub=`${staged.length} group(s) ready – tap Lay down to ${g.contract?'play your contract':'open'}`;
       else sub='Select cards on your phone';
+      if(isLocal(r,cur)) sub=sub.replace(/ on your phone/g,' in your hand below');
       turnbar=`<div class="turnbar">${esc(nameOf(r,cur))}'s turn${g.contract?` · Contract: ${contractOf(r).label}`:''}<small>${sub}</small></div>`;
     }
     const top=r.discard[r.discard.length-1];
@@ -1272,6 +1300,7 @@ function renderTable(){
         ${playing&&g.gin?`<button class="lay ${playPh&&sel.length===1?'glow':''}" data-act="knock">✊ Knock</button>`:''}
       </div>`}
       ${g.gin||g.eights||g.fish||g.clash?'':`<div class="meldsbig">${r.melds.length?r.melds.map((m,i)=>`<div class="meld ${playPh&&sel.length&&!needOpen?'glow':''}" data-act="tapMeld" data-i="${i}">${m.cards.map(c=>cardHTML(c)).join('')}<span class="who">${esc(nameOf(r,m.by))}</span></div>`).join(''):'<div class="muted">No melds on the table yet</div>'}</div>`}
+      ${localOf(r)?tabletHandHTML(r,localOf(r)):''}
       <div class="log">${r.log.map(l=>`<div>${esc(l)}</div>`).join('')}</div>`;
   }
   $app.innerHTML=`<div class="table">
@@ -1281,6 +1310,35 @@ function renderTable(){
     ${body}</div>${rulesModal()}`;
   const lg=$app.querySelector('.log'); if(lg) lg.scrollTop=lg.scrollHeight;
   const fan=$app.querySelector('.fan'); if(fan) fan.scrollLeft=fan.scrollWidth;
+}
+
+// the tablet player's hand, shown at the bottom of the table (same controls as the phone)
+function tabletHandHTML(r,lp){
+  const g=G(r), hand=r.hands[lp]||[], sel=new Set(r.sel[lp]||[]), staged=r.stage[lp]||[], stagedFlat=staged.flat();
+  const shown=g.clash?ccSort(hand,sortMode):sortHand(hand.filter(c=>!stagedFlat.includes(c)),sortMode);
+  const playing=r.status==='playing', myTurn=playing&&r.order[r.turn]===lp, needOpen=(g.open||g.contract)&&!r.opened[lp];
+  let info='';
+  if(g.fish) info=`📚 Books: <b>${(r.books[lp]||[]).length}</b>`;
+  else if(g.open) info=r.opened[lp]?'Opened ✓':`Open with ${r.opts.open}+ points`;
+  if(g.gin&&playing){
+    if(hand.length===11){ const b=ginBestDiscard(hand); info=`Best discard leaves deadwood <b>${b.pts}</b>${b.pts<=10?' – you can knock!':''}`; }
+    else info=`Deadwood: <b>${bestMelds(hand).pts}</b>`;
+  }
+  let stagedHTML='';
+  if(staged.length){
+    const fits=staged.map(gr=>classify(gr,g));
+    const pts=g.open?fits.reduce((s,f)=>s+(f?f.reps.reduce((t,v)=>t+meldPts(v,'kalooki'),0):0),0):0;
+    stagedHTML=`<span class="staged">${staged.map(gr=>groupHTML(gr)).join('')}</span><span>Grouped${g.open?` – <b>${pts}</b> / ${r.opts.open}`:''}: tap Lay down</span>`;
+  }
+  return `<div class="tabhand ${myTurn?'mine':''}">
+    <div class="th-top"><b>🖐 ${esc(nameOf(r,lp))}'s hand${myTurn?' – your turn':''}</b><span>${info}</span>${stagedHTML}</div>
+    <div class="hand ${shown.length>11?'many':''}">${shown.map(c=>cardHTML(c,{act:'lsel',cls:(sel.has(c)?'sel ':'')+(myTurn&&(c===r.took||c===r.mustUse)?'new':'')})).join('')}</div>
+    <div class="row">
+      ${needOpen&&playing?`<button data-act="lstage" ${sel.size>=3?'':'disabled'}>Group</button>${staged.length?'<button class="alt" data-act="lunstage">Ungroup</button>':''}`:''}
+      ${g.clash&&playing&&hand.length<=2&&r.opts.call==='on'?(r.called[lp]?'<button class="alt" disabled>📣 Shouted!</button>':'<button data-act="lcall">📣 Clash!</button>'):''}
+      <button class="ghost" data-act="sort">Sort: ${sortMode==='suit'?(g.clash?'colour':'suit'):'number'}</button>
+      <button class="ghost" data-act="lclear" ${sel.size?'':'disabled'}>Clear</button>
+    </div></div>`;
 }
 
 function renderPlayer(){
@@ -1386,6 +1444,8 @@ document.addEventListener('click',async e=>{
     case 'leave': await act({type:'leave'}); if(unsub) unsub(); role=null; code=null; LS.del('rummySession'); render(); return;
     case 'kick': act({type:'kick',pid:el.dataset.p}); return;
     case 'addBot': act({type:'addBot',level:el.dataset.l}); return;
+    case 'addLocal':{ const nm=((document.getElementById('tabName')||{}).value||'').trim(); if(!nm) return toast('Type your name first');
+      LS.set('rummyName',nm); document.activeElement&&document.activeElement.blur(); act({type:'addLocal',name:nm}); return; }
     case 'botLevel': act({type:'botLevel',pid:el.dataset.p}); return;
     case 'fs': try{ document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen(); }catch{} return;
     case 'cfgGame': act({type:'config',game:el.dataset.g}); return;
@@ -1421,6 +1481,14 @@ document.addEventListener('click',async e=>{
       return;
     }
     case 'clear': FB.set(FB.ref(db,`rooms/${code}/sel/${pid}`),null); return;
+    // --- tablet player's hand on the table ---
+    case 'lsel':{ const lp=localOf(room); if(!lp) return;
+      const cur=new Set(room.sel[lp]||[]), c=el.dataset.c; cur.has(c)?cur.delete(c):cur.add(c);
+      FB.set(FB.ref(db,`rooms/${code}/sel/${lp}`),[...cur]); return; }
+    case 'lclear': if(localOf(room)) FB.set(FB.ref(db,`rooms/${code}/sel/${localOf(room)}`),null); return;
+    case 'lstage': act({type:'stage',cards:[...(room.sel[localOf(room)]||[])]},false,localOf(room)); return;
+    case 'lunstage': act({type:'unstage'},false,localOf(room)); return;
+    case 'lcall': act({type:'call'},false,localOf(room)); return;
     case 'stage': act({type:'stage',cards:[...(room.sel[pid]||[])]}); return;
     case 'unstage': act({type:'unstage'}); return;
     case 'sort': sortMode=sortMode==='suit'?'rank':'suit'; LS.set('rummySort',sortMode); render(); return;
