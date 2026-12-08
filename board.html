@@ -139,6 +139,7 @@
 <script src="art.js"></script>
 <script src="rooms.js?v=1"></script>
 <script src="mjtiles.js?v=1"></script>
+<script src="fx.js?v=1"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -717,6 +718,7 @@ const dbForm=v=>{ if(Array.isArray(v)){ const a=v.map(dbForm); return a.length?a
 const botKey=r=>JSON.stringify(dbForm([r.status,r.turn,r.s||{},r.game]));
 function scheduleBot(){
   if(role!=='table'||!room||botTimer||botBusy) return;
+  if(window.FX&&FX.busy()){ botTimer=setTimeout(()=>{ botTimer=null; scheduleBot(); },250); return; } // let dice/tokens finish animating
   const bp=Bots.who(room); if(!bp) return;
   const key=botKey(room);
   let a=null; try{ a=Bots.move(structuredClone(room),bp,BOTLIB); }catch(e){ console.warn('bot',e); }
@@ -1035,7 +1037,11 @@ function renderPlayer(){
     ${controls}
     <div style="margin-top:auto" class="row">${r.status==='playing'?'<button class="ghost" data-act="resign">Resign</button>':''}<button class="ghost" data-act="exit">Exit</button></div></div>${rulesTab()}`;
 }
-function render(){ if(!db) return; if(!role||!code) return renderHome(); if(!room){ $app.innerHTML=`<div class="wrap"><div class="panel"><h2>Room closed</h2><button class="big" data-act="home">Back</button></div></div>`; return; } if(role==='table'&&room.game==='words') WD.ensure(room,()=>{ if(room&&room.game==='words') render(); }); role==='table'?(renderTable(),scheduleBot()):renderPlayer(); }
+// games that use fx.js sounds/animations on the tablet (mute button shows for these)
+const FX_GAMES=['property','conquest','island','tiles'];
+function fxSetup(){ if(window.FX) FX.setup(role==='table'&&!!room&&room.status!=='lobby'&&FX_GAMES.includes(room.game)); }
+if(window.FX) FX.setRender(()=>render());
+function render(){ fxSetup(); if(!db) return; if(!role||!code) return renderHome(); if(!room){ $app.innerHTML=`<div class="wrap"><div class="panel"><h2>Room closed</h2><button class="big" data-act="home">Back</button></div></div>`; return; } if(role==='table'&&room.game==='words') WD.ensure(room,()=>{ if(room&&room.game==='words') render(); }); role==='table'?(renderTable(),scheduleBot()):renderPlayer(); }
 window.addEventListener('resize',()=>{ if(!rnTyping()) render(); });
 
 let closeArmed=0, resignArmed=0;

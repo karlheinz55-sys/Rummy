@@ -1,0 +1,158 @@
+// fx.js – shared animation + sound helpers for the tablet (board.html). Classic script: sets window.FX.
+// No audio files: every sound is synthesised with WebAudio. Sounds only play where FX.on is true (the tablet),
+// and only after the first tap on the page (browsers block audio until then). Mute is remembered per device.
+//
+// Quick use from a game module (always guard with `const FX=globalThis.FX` – modules also run in node tests):
+//   FX.play('dice')                      play a sound now          (names: see SOUNDS below)
+//   FX.later('buy')                      play once tokens/dice have finished moving
+//   FX.dice(id, rollKey, [3,5], size)    HTML for 3D dice; tumbles (with sound) once per new rollKey
+//   FX.pos(id, target, {n:40})           position to DRAW a token at; walks one square at a time toward target
+//   FX.lines(id, logArray)               log lines that are new since the last call ([] the first time)
+//   FX.recent(id, value, ms)             {prev,value,age} if value changed less than ms ago, else null
+//   FX.busy()                            true while dice tumble / tokens walk / queued sounds wait (bots wait for it)
+// board.html calls FX.setRender(render) once and FX.setup(on) each render (on = tablet showing an FX game).
+(function(){
+  if(typeof window==='undefined') return;
+  const FX=window.FX={on:false};
+  let ctx=null, master=null, muted=false, renderFn=null;
+  try{ muted=localStorage.getItem('fxMuted')==='1'; }catch{}
+  const now=()=>performance.now();
+
+  /* ---------------- audio ---------------- */
+  function unlock(){ if(ctx){ if(ctx.state==='suspended') ctx.resume(); return; }
+    const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
+    ctx=new AC(); master=ctx.createGain(); master.gain.value=.55; master.connect(ctx.destination);
+    // a short compressor keeps stacked sounds from clipping
+    const comp=ctx.createDynamicsCompressor(); master.disconnect(); master.connect(comp); comp.connect(ctx.destination); }
+  ['pointerdown','touchstart','keydown','click'].forEach(e=>document.addEventListener(e,unlock,{capture:true,passive:true}));
+  let noiseBuf=null;
+  function noiseBuffer(){ if(noiseBuf) return noiseBuf; const n=ctx.sampleRate; noiseBuf=ctx.createBuffer(1,n,n); const d=noiseBuf.getChannelData(0); for(let i=0;i<n;i++) d[i]=Math.random()*2-1; return noiseBuf; }
+  function env(g,t,a,d,v){ g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(v,t+a); g.gain.exponentialRampToValueAtTime(0.0001,t+a+d); }
+  function tone(f,dur,{type='sine',vol=.2,at=0,to=null,attack=.005}={}){ const t=ctx.currentTime+at, o=ctx.createOscillator(), g=ctx.createGain();
+    o.type=type; o.frequency.setValueAtTime(f,t); if(to) o.frequency.exponentialRampToValueAtTime(to,t+dur);
+    env(g,t,attack,dur,vol); o.connect(g); g.connect(master); o.start(t); o.stop(t+attack+dur+.05); }
+  function noise(dur,{vol=.2,at=0,freq=2000,q=1,type='bandpass',to=null}={}){ const t=ctx.currentTime+at, s=ctx.createBufferSource(), f=ctx.createBiquadFilter(), g=ctx.createGain();
+    s.buffer=noiseBuffer(); f.type=type; f.frequency.setValueAtTime(freq,t); if(to) f.frequency.exponentialRampToValueAtTime(to,t+dur); f.Q.value=q;
+    env(g,t,.003,dur,vol); s.connect(f); f.connect(g); g.connect(master); s.start(t,Math.random()*.5); s.stop(t+dur+.05); }
+  const knock=(at,vol=.35,f=180)=>{ tone(f,.09,{type:'triangle',vol,at,to:f*.6}); noise(.05,{vol:vol*.7,at,freq:1800,q:2}); };
+  const SOUNDS={
+    dice(){ for(let i=0;i<9;i++){ const at=i*.055+Math.random()*.03; noise(.03,{vol:.25,at,freq:2500+Math.random()*2500,q:3}); }
+      knock(.62,.4,220); knock(.78,.25,260); knock(.9,.12,300); },
+    step(){ tone(820,.06,{type:'triangle',vol:.16,to:520}); noise(.025,{vol:.08,freq:3500,q:4}); },
+    hop(){ tone(500,.12,{type:'sine',vol:.15,to:900}); },
+    buy(){ noise(.05,{vol:.2,freq:5000,q:2}); tone(1319,.25,{type:'square',vol:.08,at:.05}); tone(1976,.4,{type:'square',vol:.07,at:.12}); tone(2637,.3,{type:'sine',vol:.05,at:.12}); },
+    cash(){ [0,.07,.14].forEach((at,k)=>{ tone(1568+k*200,.12,{type:'triangle',vol:.12,at}); noise(.03,{vol:.1,at,freq:6000,q:3}); }); },
+    coins(){ [523,659,784,1047,1319].forEach((f,k)=>tone(f,.16,{type:'triangle',vol:.14,at:k*.07})); for(let k=0;k<6;k++) noise(.03,{vol:.07,at:.05+k*.06,freq:7000,q:4}); },
+    pay(){ [784,622,494].forEach((f,k)=>tone(f,.16,{type:'triangle',vol:.14,at:k*.1})); },
+    jail(){ for(let k=0;k<3;k++){ tone(660,.22,{type:'sawtooth',vol:.05,at:k*.46,to:880}); tone(880,.22,{type:'sawtooth',vol:.05,at:k*.46+.23,to:660}); } },
+    card(){ noise(.28,{vol:.18,freq:800,to:5000,q:.8}); tone(1200,.08,{type:'sine',vol:.05,at:.22}); },
+    build(){ [0,.16,.32].forEach(at=>knock(at,.35,320)); tone(1047,.2,{type:'triangle',vol:.08,at:.5}); },
+    win(){ [[523,0],[659,.15],[784,.3],[1047,.45],[784,.65],[1047,.8]].forEach(([f,at])=>{ tone(f,.25,{type:'square',vol:.07,at}); tone(f/2,.25,{type:'triangle',vol:.1,at}); }); },
+    lose(){ [392,370,349,330].forEach((f,k)=>tone(f,k===3?.7:.28,{type:'sawtooth',vol:.06,at:k*.3,to:k===3?260:null})); },
+    turn(){ tone(880,.35,{type:'sine',vol:.12}); tone(1320,.45,{type:'sine',vol:.06,at:.08}); },
+    click(){ tone(1500,.03,{type:'square',vol:.05}); },
+    error(){ tone(220,.18,{type:'square',vol:.06}); tone(196,.25,{type:'square',vol:.06,at:.16}); },
+    trade(){ tone(660,.12,{type:'triangle',vol:.12}); tone(990,.2,{type:'triangle',vol:.12,at:.12}); },
+    place(){ tone(300,.08,{type:'sine',vol:.25,to:600}); noise(.03,{vol:.08,freq:2500}); },
+    road(){ knock(0,.3,260); knock(.1,.2,300); },
+    battle(){ for(let k=0;k<3;k++){ const at=k*.16+Math.random()*.04; noise(.08,{vol:.22,at,freq:4500,q:6}); tone(2200+Math.random()*900,.18,{type:'square',vol:.03,at}); } },
+    boom(){ noise(.6,{vol:.5,freq:400,to:60,type:'lowpass',q:.7}); tone(90,.5,{type:'sine',vol:.35,to:40}); },
+    march(){ [0,.18,.36,.54].forEach((at,k)=>knock(at,k%2?.18:.28,140)); },
+    robber(){ tone(146,.6,{type:'sawtooth',vol:.06,to:110}); tone(155,.6,{type:'sawtooth',vol:.05,to:116}); },
+    tile(){ noise(.04,{vol:.12,freq:3000,q:3}); tone(900,.05,{type:'triangle',vol:.08,to:1300}); },
+    tiledrop(){ knock(0,.3,420); noise(.03,{vol:.12,at:.01,freq:4500,q:5}); },
+    shuffle(){ for(let k=0;k<14;k++) knock(k*.04+Math.random()*.02,.1,380+Math.random()*200); },
+    bell(){ tone(1760,.8,{type:'sine',vol:.12}); tone(2640,.6,{type:'sine',vol:.05}); },
+  };
+  FX.SOUNDS=Object.keys(SOUNDS);
+  FX.play=function(name){ if(!FX.on||muted||!ctx||!SOUNDS[name]) return; if(ctx.state==='suspended') ctx.resume(); try{ SOUNDS[name](); }catch(e){ console.warn('fx',e); } };
+  FX.isMuted=()=>muted;
+  FX.toggleMute=function(){ muted=!muted; try{ localStorage.setItem('fxMuted',muted?'1':'0'); }catch{} unlock(); paintMute(); if(!muted){ const o=FX.on; FX.on=true; FX.play('click'); FX.on=o; } };
+
+  /* ---------------- mute button (fixed, outside #app so renders don't wipe it) ---------------- */
+  let btn=null;
+  function paintMute(){ if(btn){ btn.textContent=muted?'🔇':'🔊'; btn.title=muted?'Sound off – tap to turn on':'Sound on – tap to mute'; } }
+  FX.setup=function(on){ FX.on=!!on;
+    if(on&&!btn){ btn=document.createElement('button'); btn.className='fxmute'; btn.type='button'; btn.addEventListener('click',e=>{ e.stopPropagation(); FX.toggleMute(); }); document.body.appendChild(btn); paintMute(); }
+    if(btn) btn.style.display=on?'':'none'; };
+  FX.setRender=fn=>{ renderFn=fn; };
+  let rTimer=null; function rerender(ms=0){ if(rTimer) return; rTimer=setTimeout(()=>{ rTimer=null; if(renderFn) renderFn(); },ms); }
+  FX.rerender=rerender;
+
+  /* ---------------- change tracking ---------------- */
+  const seen=new Map();
+  FX.lines=function(id,arr){ arr=arr||[]; const prev=seen.get('L:'+id); seen.set('L:'+id,[...arr]); if(!prev) return [];
+    for(let m=0;m<=prev.length;m++){ const tail=prev.slice(m); if(tail.every((x,k)=>arr[k]===x)) return arr.slice(tail.length); } return [...arr]; };
+  FX.recent=function(id,value,ms=1500){ const k='R:'+id, o=seen.get(k), t=now();
+    if(!o){ seen.set(k,{value,prev:value,t:-1e9}); return null; }
+    if(o.value!==value){ o.prev=o.value; o.value=value; o.t=t; }
+    const age=t-o.t; if(age<ms){ rerender(ms-age+20); return {prev:o.prev,value:o.value,age}; } return null; };
+  FX.forget=id=>{ for(const k of [...seen.keys()]) if(k.endsWith(':'+id)||k.includes(':'+id+':')) seen.delete(k); };
+
+  /* ---------------- sound queue (wait for animations) ---------------- */
+  const queue=[]; let qTimer=null;
+  function pump(){ qTimer=null; if(!queue.length) return; if(animBusy()){ qTimer=setTimeout(pump,80); return; }
+    const n=queue.shift(); FX.play(n); if(queue.length) qTimer=setTimeout(pump,260); }
+  FX.later=function(name){ if(!FX.on) return; queue.push(name); if(!qTimer) qTimer=setTimeout(pump,30); };
+
+  /* ---------------- dice ---------------- */
+  const DICE_MS=1100, dice=new Map(); let diceUntil=0;
+  const PIPS={1:[5],2:[3,7],3:[3,5,7],4:[1,3,7,9],5:[1,3,5,7,9],6:[1,3,4,6,7,9]};
+  const ROT={1:[0,0],2:[-90,0],3:[0,-90],4:[0,90],5:[90,0],6:[0,180]};
+  const face=(v,cls)=>`<div class="fxf ${cls}">${[1,2,3,4,5,6,7,8,9].map(k=>`<i${PIPS[v].includes(k)?' class="on"':''}></i>`).join('')}</div>`;
+  const FACES=face(1,'f1')+face(6,'f6')+face(3,'f3')+face(4,'f4')+face(2,'f2')+face(5,'f5');
+  FX.dice=function(id,key,vals,size=64,opts={}){ if(!vals||!vals.length) return '';
+    let d=dice.get(id), t=now();
+    if(!d){ d={key,t:-1e9}; dice.set(id,d); }
+    else if(d.key!==key){ d.key=key; d.t=t; d.spin=vals.map(()=>[(Math.random()<.5?-1:1),(Math.random()<.5?-1:1)]); diceUntil=Math.max(diceUntil,t+DICE_MS); FX.play('dice'); rerender(DICE_MS+30); }
+    const age=t-d.t, rolling=age<DICE_MS;
+    return `<div class="fxdice ${opts.cls||''}" style="--d:${size}px">${vals.map((v,k)=>{ const [rx,ry]=ROT[v]||ROT[1], tilt=opts.flat?0:(k%2?-14:14);
+      const sp=d.spin&&d.spin[k]||[1,1];
+      return `<div class="fxdw ${rolling?'roll':''}" style="animation-delay:${-age}ms;--k:${k}"><div class="fxcube ${rolling?'roll':''}" style="--rx:${rx-16}deg;--ry:${ry+tilt}deg;--sx:${sp[0]*(720+k*180)}deg;--sy:${sp[1]*(540+k*90)}deg;animation-delay:${-age}ms${opts.color?`;--dc:${opts.color}`:''}">${FACES}</div></div>`; }).join('')}</div>`; };
+  FX.rolling=()=>now()<diceUntil;
+
+  /* ---------------- walking tokens ---------------- */
+  const walk=new Map(); let walkTimer=null;
+  // ring board of n squares: walks forward up to `max` steps, otherwise (or backwards) jumps straight there.
+  FX.pos=function(id,target,{n=40,max=12,ms=230,sound='step',back=4}={}){
+    let w=walk.get(id); if(!w){ walk.set(id,{shown:target,target,at:0,jump:0}); return target; }
+    w.ms=ms; w.sound=sound;
+    if(w.target!==target){ w.target=target; const fwd=((target-w.shown)%n+n)%n, bwd=((w.shown-target)%n+n)%n;
+      w.dir=fwd<=max?1:bwd<=back?-1:0; w.n=n; w.at=Math.max(now(),diceUntil)+(w.dir?ms*.6:450); tick(); }
+    return w.shown; };
+  FX.hopping=id=>{ const w=walk.get(id); return !!w&&now()-(w.jump||0)<260; };
+  FX.walking=id=>{ const w=walk.get(id); return !!w&&w.shown!==w.target; };
+  function tick(){ if(walkTimer) return; let next=Infinity, changed=false; const t=now();
+    for(const w of walk.values()){ if(w.shown===w.target) continue;
+      if(t>=w.at){ if(w.dir) w.shown=((w.shown+w.dir)%w.n+w.n)%w.n; else w.shown=w.target; w.jump=t; w.at=t+w.ms; changed=true; FX.play(w.dir?w.sound:'hop'); }
+      if(w.shown!==w.target) next=Math.min(next,w.at); }
+    if(changed&&renderFn) renderFn();
+    if(next<Infinity) walkTimer=setTimeout(()=>{ walkTimer=null; tick(); },Math.max(16,next-now())); }
+  const animBusy=()=>FX.rolling()||[...walk.values()].some(w=>w.shown!==w.target);
+  FX.busy=()=>animBusy()||queue.length>0;
+
+  /* ---------------- styles ---------------- */
+  const st=document.createElement('style'); st.textContent=`
+.fxmute{position:fixed;left:12px;bottom:12px;z-index:60;width:48px;height:48px;border-radius:50%;font-size:22px;padding:0;background:rgba(0,0,0,.45);color:#fff;border:2px solid rgba(255,255,255,.35);box-shadow:0 4px 12px rgba(0,0,0,.35);cursor:pointer}
+.fxdice{display:flex;gap:calc(var(--d)*.45);perspective:calc(var(--d)*8);padding:calc(var(--d)*.15)}
+.fxdw{width:var(--d);height:var(--d);animation-fill-mode:both}
+.fxdw.roll{animation:fxhopd 1100ms cubic-bezier(.3,.6,.4,1) both}
+.fxcube{width:100%;height:100%;position:relative;transform-style:preserve-3d;transform:rotateX(var(--rx)) rotateY(var(--ry))}
+.fxcube.roll{animation:fxtumble 1100ms cubic-bezier(.15,.6,.3,1) both}
+.fxf{position:absolute;inset:0;background:radial-gradient(circle at 30% 25%,#fff,var(--dc,#f3efe4) 70%);border-radius:18%;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:12%;box-sizing:border-box;box-shadow:inset 0 0 calc(var(--d)*.08) rgba(0,0,0,.25);backface-visibility:hidden;border:1px solid rgba(0,0,0,.15)}
+.fxf i{display:block;margin:14%;border-radius:50%}.fxf i.on{background:radial-gradient(circle at 35% 35%,#555,#000)}
+.fxf.f1 i.on{background:radial-gradient(circle at 35% 35%,#ff6060,#b00010);margin:6%}
+.fxf.f1{transform:translateZ(calc(var(--d)/2))}.fxf.f6{transform:rotateY(180deg) translateZ(calc(var(--d)/2))}
+.fxf.f3{transform:rotateY(90deg) translateZ(calc(var(--d)/2))}.fxf.f4{transform:rotateY(-90deg) translateZ(calc(var(--d)/2))}
+.fxf.f2{transform:rotateX(90deg) translateZ(calc(var(--d)/2))}.fxf.f5{transform:rotateX(-90deg) translateZ(calc(var(--d)/2))}
+@keyframes fxtumble{0%{transform:rotateX(calc(var(--rx) + var(--sx))) rotateY(calc(var(--ry) + var(--sy))) rotateZ(90deg)}100%{transform:rotateX(var(--rx)) rotateY(var(--ry)) rotateZ(0)}}
+@keyframes fxhopd{0%{transform:translate(calc(var(--d)*-2.5),calc(var(--d)*-1.6)) scale(1.25);opacity:0}10%{opacity:1}35%{transform:translate(calc(var(--d)*-.9),0) scale(1)}50%{transform:translate(calc(var(--d)*-.45),calc(var(--d)*-.45))}65%{transform:translate(calc(var(--d)*-.15),0)}78%{transform:translate(calc(var(--d)*-.05),calc(var(--d)*-.12))}88%,100%{transform:none}}
+.fxhop{animation:fxhop 260ms ease-out}
+@keyframes fxhop{0%{transform:translateY(-55%) scale(1.15)}60%{transform:translateY(5%) scale(.95,1.05)}100%{transform:none}}
+.fxpop{animation:fxpop 1500ms ease-out both;pointer-events:none}
+@keyframes fxpop{0%{opacity:0;transform:translateY(6px) scale(.8)}12%{opacity:1;transform:translateY(0) scale(1.15)}75%{opacity:1}100%{opacity:0;transform:translateY(-22px)}}
+.fxflash{animation:fxflash 1200ms ease-out both}
+@keyframes fxflash{0%{box-shadow:0 0 0 0 var(--fc,#f5c542)}30%{box-shadow:0 0 0 6px var(--fc,#f5c542)}100%{box-shadow:0 0 0 0 transparent}}
+@media (prefers-reduced-motion:reduce){.fxdw.roll,.fxcube.roll,.fxhop,.fxpop{animation-duration:1ms}}
+`; document.head.appendChild(st);
+})();
