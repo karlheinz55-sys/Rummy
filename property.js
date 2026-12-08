@@ -261,14 +261,16 @@ if(typeof document!=='undefined'&&!document.getElementById('ptcss')){ const st=d
 .ptq:not(.side):not(.corner) .nm{font-size:.92em}
 .ptq:not(.side):not(.corner){padding-bottom:calc(var(--bs)/110)}.ptq.top{padding-bottom:1px;padding-top:calc(var(--bs)/110)}
 .ptq .pr{font-weight:700;opacity:.75}
+.ptq .pr.rent{opacity:1;color:#0b6b2a}.ptq .pr.rent::before{content:'Rent ';font-weight:600;opacity:.8}
+.ptq .ct{font-weight:500;font-size:.78em;opacity:.65;letter-spacing:0}
 .ptq .ic{font-size:1.9em;line-height:1}
 .ptq.side .band{height:100%;width:22%;position:absolute;left:0;top:0;flex-direction:column}
 .ptq.side.r .band{left:auto;right:0}
 .ptq.side{padding-left:24%;padding-right:calc(var(--bs)/110)}.ptq.side.r{padding-left:calc(var(--bs)/110);padding-right:24%}
 .ptq.top{flex-direction:column-reverse}.ptq.top .own{bottom:auto;top:0}
 .ptq.mort{background:repeating-linear-gradient(45deg,#ddd,#ddd 4px,#ccc 4px,#ccc 8px)}
-.ptq .own{position:absolute;bottom:0;left:0;right:0;height:calc(var(--bs)/130)}
-.ptq.side .own{top:0;bottom:0;left:auto;right:0;width:calc(var(--bs)/130);height:auto}.ptq.side.r .own{right:auto;left:0}
+.ptq .own{position:absolute;bottom:0;left:0;right:0;height:calc(var(--bs)/95)}
+.ptq.side .own{top:0;bottom:0;left:auto;right:0;width:calc(var(--bs)/95);height:auto}.ptq.side.r .own{right:auto;left:0}
 .ptq.sel{outline:3px solid #f5c542;z-index:2}
 .pthouse{width:22%;max-width:9px;aspect-ratio:1;background:#2fae4e;border:1px solid #0b3d18;border-radius:1px}
 .pttower{font-size:1.2em;line-height:1}
@@ -317,7 +319,7 @@ export function deed(r,i){ const s=r.s, q=SQ[i], o=owner(s,i);
   return `<div class="ptdeed"><div class="hd" style="background:${col}">${q.i||''} ${esc(q.n)}${q.city?`<div style="font-weight:600;font-size:12px">${esc(q.city)}</div>`:''}</div>${rows?`<table>${rows}</table>`:''}
     ${o?`<div style="padding:4px 10px 8px;font-weight:700">Owner: <span style="color:${colorOf(r,o)}">●</span> ${esc(nameOf(r,o))}${isMort(s,i)?' · MORTGAGED':''}${houses(s,i)?` · ${houses(s,i)===5?'tower':houses(s,i)+' house'+(houses(s,i)>1?'s':'')}`:''}</div>`:q.p?'<div style="padding:4px 10px 8px" class="muted">For sale</div>':''}</div>`; }
 export function view(r,bs){
-  const s=N(r), playing=r.status==='playing', c=cur(r);
+  const s=N(r), playing=r.status==='playing', c=cur(r), big=bs>=640;
   let cells='';
   SQ.forEach((q,i)=>{ const [x,y]=cell(i), corner=i%10===0, side=!corner&&(x===1||x===11), o=owner(s,i), h=houses(s,i);
     const band=q.t==='st'?`<div class="band" style="background:${GROUPS[q.g].c}">${h===5?'<span class="pttower">🏢</span>':Array.from({length:h},()=>'<span class="pthouse"></span>').join('')}</div>`:'';
@@ -325,7 +327,7 @@ export function view(r,bs){
     const top=y===1;
     const short=q.n.replace(' Street',' St').replace(' Road',' Rd').replace(' Avenue',' Ave').replace(' Drive',' Dr');
     const inner=corner?`<div class="ic">${q.i}</div><div>${esc(q.n)}</div>${i===0?`<div class="pr">+${money(PAYDAY)}</div>`:''}`
-      :`${band}${q.t!=='st'?`<div class="ic">${q.i}</div>`:''}<div class="nm">${esc(short)}</div><div class="pr">${q.p?money(q.p):q.amt?money(q.amt):''}</div>`;
+      :`${band}${q.t!=='st'?`<div class="ic">${q.i}</div>`:''}<div class="nm">${esc(short)}${big&&q.city?`<div class="ct">${esc(q.city)}</div>`:''}</div>${o&&!isMort(s,i)?`<div class="pr rent">${q.t==='ut'?'Dice×'+rentOf(r,i,1):money(rentOf(r,i,7))}</div>`:`<div class="pr">${isMort(s,i)?'Mortgaged':q.p?money(q.p):q.amt?money(q.amt):''}</div>`}`;
     cells+=`<div class="ptq ${corner?'corner':''} ${side?'side':''} ${x===1?'r':''} ${top?'top':''} ${isMort(s,i)?'mort':''} ${infoSq===i?'sel':''}" style="grid-column:${x};grid-row:${y}" data-act="ptInfo" data-sq="${i}">${inner}${o?`<div class="own" style="background:${colorOf(r,o)}"></div>`:''}<div class="pttoks">${toks}</div></div>`; });
   const card=s.card?(s.card.d==='L'?LUCK:STOK)[s.card.i]:null;
   const mid=`<div class="ptmid"><div class="ptlogo">Mzansi<br>Moguls</div>

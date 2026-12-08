@@ -325,7 +325,7 @@ export function view(r,bs){
   HEX.forEach((h,i)=>{ const H=s.hex[i]; if(!H) return; const pts=h.v.map(v=>`${h.x+(VERT[v].x-h.x)*.96},${h.y+(VERT[v].y-h.y)*.96}`).join(' ');
     const sel=sp.h.includes(i);
     g+=`<polygon points="${pts}" fill="${RINFO[H.t].c}" stroke="${sel?'#f5c542':'#f3e3b5'}" stroke-width="${sel?'.09':'.05'}" ${sel?`class="hexsel" data-act="ibHex" data-h="${i}"`:''}/>`;
-    g+=`<text x="${h.x}" y="${h.y-.3}" font-size=".5" text-anchor="middle" pointer-events="none">${RINFO[H.t].i}</text>`;
+    g+=`<text x="${h.x}" y="${h.y-.28}" font-size=".52" text-anchor="middle" pointer-events="none">${RINFO[H.t].i}</text>`;
     if(H.n){ const red=H.n===6||H.n===8, pips=6-Math.abs(7-H.n);
       g+=`<circle cx="${h.x}" cy="${h.y+.3}" r=".33" fill="#f7ecd0" stroke="#5b4a2a" stroke-width=".03" pointer-events="none"/><text x="${h.x}" y="${h.y+.39}" font-size="${red?.32:.28}" text-anchor="middle" font-weight="900" fill="${red?'#c4161c':'#222'}" pointer-events="none">${H.n}</text>`;
       for(let k=0;k<pips;k++) g+=`<circle cx="${h.x+(k-(pips-1)/2)*.075}" cy="${h.y+.52}" r=".025" fill="${red?'#c4161c':'#222'}" pointer-events="none"/>`; }

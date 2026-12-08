@@ -36,6 +36,16 @@
   .drawer li{margin:7px 0}
 
   .table{min-height:100vh;display:flex;flex-direction:column;padding:12px 16px;gap:10px}
+  .bigtable{display:grid;grid-template-columns:auto var(--sidew);grid-template-rows:auto auto 1fr auto;column-gap:16px;row-gap:8px;padding:8px 44px 8px 12px;height:100vh;box-sizing:border-box;justify-content:center;align-items:start;overflow:hidden}
+  .bigtable>.ptstage,.bigtable>.ibstage{display:contents}
+  .bigtable .ptb,.bigtable .ibsvg{grid-column:1;grid-row:1/5;align-self:center}
+  .bigtable .ptside,.bigtable .ibside{grid-column:2;grid-row:3;width:auto;overflow:auto;max-height:100%;min-height:0}
+  .bighead{grid-column:2;grid-row:1;display:flex;justify-content:space-between;align-items:center;gap:6px}
+  .bighead .code{font-size:15px;padding:6px 10px}.bighead .code b{font-size:20px}.bighead button{padding:6px 10px}
+  .bigturn{grid-column:2;grid-row:2}
+  .turnbar.slim{font-size:18px;padding:6px}.turnbar.slim small{font-size:13px}
+  .bigtable .banner{padding:10px}.bigtable .banner h2{margin:4px 0;font-size:20px}
+  .biglog{grid-column:2;grid-row:4;max-width:none;max-height:90px;font-size:13px}
   .tophead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
   .code{font-size:18px;background:var(--panel);padding:8px 14px;border-radius:12px}
   .code b{font-size:26px;letter-spacing:4px;color:var(--gold)}
@@ -89,6 +99,13 @@
 
   .tile{width:var(--tw,46px);height:calc(var(--tw,46px)*1.3);background:#fffaf0;border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:calc(var(--tw,46px)*.55);box-shadow:0 3px 0 #c9b89a,0 4px 6px rgba(0,0,0,.4);flex:0 0 auto;transition:transform .1s}
   .tile.joker{color:#c0187a;font-size:calc(var(--tw,46px)*.6)}
+  .tile.tnew{position:relative;box-shadow:0 0 0 3px #3ee07a,0 0 16px rgba(62,224,122,.8),0 4px 6px rgba(0,0,0,.4)}
+  .tile.tnewanim{animation:tnewin .6s ease-out}
+  .tile.tnew::after{content:'NEW';position:absolute;top:-9px;right:-8px;background:#3ee07a;color:#06260f;font-size:10px;font-weight:900;padding:1px 4px;border-radius:6px;letter-spacing:.5px}
+  .tile.tnew.tsel{box-shadow:0 0 0 3px var(--gold),0 0 16px rgba(62,224,122,.8),0 6px 10px rgba(0,0,0,.5)}
+  @keyframes tnewin{0%{transform:translateY(-40px) scale(1.3);opacity:0}100%{transform:none;opacity:1}}
+  .tnewbar{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:800;font-size:17px;background:rgba(62,224,122,.16);border:2px solid #3ee07a;border-radius:12px;padding:6px 10px}
+  .tile.tmini{--tw:34px;box-shadow:0 2px 0 #c9b89a}
   .tile.tsel{transform:translateY(-8px);box-shadow:0 0 0 3px var(--gold),0 6px 10px rgba(0,0,0,.5)}
   .tilestable{width:min(100%,1000px);display:flex;flex-direction:column;gap:12px}
   .tctrl{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
@@ -420,8 +437,8 @@ function tRun(ts){
   return {type:'run',tiles,vals};
 }
 const tFit=ts=>tGroup(ts)||tRun(ts);
-function tStart(r){ const s=r.s, p=r.order[r.turn]; s.baseT=JSON.stringify(s.table||[]); s.baseR=JSON.stringify(s.racks[p]||[]); s.tsel=[]; s.sel={}; }
-function tNorm(s){ s.table=(s.table||[]).filter(x=>x&&x.length).map(x=>Array.isArray(x)?x:Object.values(x)); s.pool=s.pool||[]; s.racks=s.racks||{}; s.tsel=s.tsel||[]; s.sel=s.sel||{}; s.opened=s.opened||{}; }
+function tStart(r){ const s=r.s, p=r.order[r.turn]; if(s.drawn&&s.drawn[p]) delete s.drawn[p]; s.baseT=JSON.stringify(s.table||[]); s.baseR=JSON.stringify(s.racks[p]||[]); s.tsel=[]; s.sel={}; }
+function tNorm(s){ s.table=(s.table||[]).filter(x=>x&&x.length).map(x=>Array.isArray(x)?x:Object.values(x)); s.pool=s.pool||[]; s.racks=s.racks||{}; s.tsel=s.tsel||[]; s.sel=s.sel||{}; s.opened=s.opened||{}; s.drawn=s.drawn||{}; }
 function tChanged(s,p){ return JSON.stringify(s.table)!==s.baseT || JSON.stringify(s.racks[p])!==s.baseR; }
 function tSelected(r,p){ const s=r.s; return {rack:(s.sel[p]||[]).filter(t=>s.racks[p].includes(t)), table:(s.tsel||[]).filter(t=>s.table.some(x=>x.includes(t)))}; }
 function tTake(r,p,list){ // remove tiles from rack/table, return them
@@ -438,7 +455,7 @@ function tilesInit(r){
   for(let k=0;k<2;k++) for(const c of TCOL) for(let n=1;n<=13;n++) pool.push(`${n}${c}~${k}`);
   pool.push('J~0','J~1');
   for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
-  s.racks={}; r.order.forEach(p=>s.racks[p]=pool.splice(0,14));
+  s.racks={}; s.drawn={}; r.order.forEach(p=>s.racks[p]=pool.splice(0,14));
   s.pool=pool; s.table=[]; s.opened={}; r.turn=(r.round||0)%r.order.length; r.round=(r.round||0)+1;
   tStart(r);
 }
@@ -470,7 +487,7 @@ function tilesApply(r,pid,a){
     case 'draw':{
       const back=JSON.parse(s.baseR).filter(t=>!s.racks[pid].includes(t)).length;
       s.table=JSON.parse(s.baseT); s.racks[pid]=JSON.parse(s.baseR);
-      if(s.pool.length){ s.racks[pid].push(s.pool.pop()); addLog(r,back?`${me} took back ${back} tile${back>1?'s':''} and drew a tile.`:`${me} drew a tile.`); s.passes=0; }
+      if(s.pool.length){ const nt=s.pool.pop(); s.racks[pid].push(nt); s.drawn=s.drawn||{}; s.drawn[pid]=nt; addLog(r,back?`${me} took back ${back} tile${back>1?'s':''} and drew a tile.`:`${me} drew a tile.`); s.passes=0; }
       else { addLog(r,`${me} passed (no tiles left).`); s.passes=(s.passes||0)+1;
         if(s.passes>=r.order.length){ // nobody can play and the pool is empty: fewest points left wins
           const pts=r.order.map(p=>tPoints(s.racks[p])), low=Math.min(...pts), w=r.order[pts.indexOf(low)];
@@ -940,6 +957,22 @@ function turnHint(r){
   }
   return '';
 }
+const BIG=new Set(['property','island']);
+const SIDEW=330;
+function bigSize(game){ // largest board that fits beside a slim side column
+  const H=window.innerHeight-16, W=window.innerWidth-SIDEW-80;
+  return Math.max(300, game==='island'?Math.min(H/(1.05*9.5/10.8), W/1.05) : Math.min(H, W));
+}
+function renderBig(r,g,banner){
+  const bs=Math.floor(bigSize(r.game));
+  const view=r.game==='property'?PT.view(r,bs):IB.view(r,bs);
+  const turn=banner.replace('class="turnbar"','class="turnbar slim"');
+  $app.innerHTML=`<div class="bigtable" style="--sidew:${SIDEW}px">${view}
+    <div class="bighead"><div class="code">Room <b>${code}</b> · ${esc(g.name)}</div><div class="row"><button class="ghost" data-act="fs">⛶</button><button class="ghost" data-act="close">✕</button></div></div>
+    <div class="bigturn">${turn}</div>
+    <div class="log biglog">${r.log.map(l=>`<div>${esc(l)}</div>`).join('')}</div></div>${rulesTab()}`;
+  const lg=$app.querySelector('.log'); if(lg) lg.scrollTop=lg.scrollHeight;
+}
 function renderTable(){
   const r=room, g=GAMES[r.game];
   const chips=r.order.map((p,i)=>`<div class="pchip ${r.status==='playing'&&r.turn===i?'turn':''}"><span class="dot" style="background:${r.game==='connect4'?(i?COLORS[2]:COLORS[0]):r.game==='draughts'?(i?'#f4f1e8':'#d12d2d'):r.game==='chess'?(i?'#141414':'#fff'):colorOf(r,p)}"></span>
@@ -953,6 +986,7 @@ function renderTable(){
     const banner=r.status==='over'?`<div class="banner"><h2>${r.winner?`🏆 ${esc(nameOf(r,r.winner))} wins!`:'Game over'}</h2><div class="row"><button class="alt" data-act="start">Play again</button><button class="ghost" style="color:#2a2000;background:rgba(0,0,0,.1)" data-act="lobby">Choose another game</button></div></div>`
       :`<div class="turnbar"><span class="dot" style="display:inline-block;vertical-align:middle;background:${r.game==='connect4'?(r.turn?COLORS[2]:COLORS[0]):r.game==='draughts'?(r.turn?'#f4f1e8':'#d12d2d'):r.game==='chess'?(r.turn?'#141414':'#fff'):colorOf(r,cur)}"></span> ${esc(nameOf(r,cur))}'s turn<small>${turnHint(r)}</small></div>`;
     const dice=(r.game==='snakes'||r.game==='ludo')&&r.s.dice?`<div class="die">${DICE[r.s.dice]}</div>`:'';
+    if(BIG.has(r.game)) return renderBig(r,g,banner);
     body=`${banner}<div class="stage">${view}<div class="side">${dice}<div class="log">${r.log.map(l=>`<div>${esc(l)}</div>`).join('')}</div></div></div>`;
   }
   $app.innerHTML=`<div class="table"><div class="tophead"><div class="code">Room <b>${code}</b> · ${esc(g.name)}</div>
@@ -986,7 +1020,8 @@ function renderPlayer(){
     const sorted=[...rack].sort(tSortMode==='colour'?(a,b)=>(TCOL.indexOf(tCol(a))-TCOL.indexOf(tCol(b)))||tNum(a)-tNum(b):(a,b)=>(tNum(a)||99)-(tNum(b)||99)||TCOL.indexOf(tCol(a))-TCOL.indexOf(tCol(b)));
     const tw=Math.min(Math.floor((window.innerWidth-60)/7),58);
     small=myTurn?(s.opened[pid]?'Select tiles, then tap ＋ or New set on the tablet':'Open with 30+: select a set, tap New set on the tablet'):r.status==='over'?'Round over – see the tablet':'You can plan while you wait';
-    controls=`<div class="rack" style="--tw:${tw}px">${sorted.map(t=>tileHTML(t,{cls:sel.has(t)?'tsel':'',attrs:`data-act="rsel" data-id="${t}"`})).join('')||'<span>Empty!</span>'}</div>
+    const nw=s.drawn&&s.drawn[pid]&&rack.includes(s.drawn[pid])?s.drawn[pid]:null; const nwAnim=nw&&window._tNewSeen!==nw; window._tNewSeen=nw;
+    controls=`${nw?`<div class="tnewbar">You picked up ${tileHTML(nw,{cls:'tmini'})}</div>`:''}<div class="rack" style="--tw:${tw}px">${sorted.map(t=>tileHTML(t,{cls:(sel.has(t)?'tsel ':'')+(t===nw?'tnew'+(nwAnim?' tnewanim':''):''),attrs:`data-act="rsel" data-id="${t}"`})).join('')||'<span>Empty!</span>'}</div>
       <div class="row"><button class="ghost" data-act="tSort">Sort: ${tSortMode==='colour'?'colour':'number'}</button><button class="ghost" data-act="rClear" ${sel.size?'':'disabled'}>Clear</button></div>
       <div class="muted" style="text-align:center">${rack.length} tiles · ${s.opened[pid]?'Opened ✓':'Not opened yet (need 30)'} · ${r.players[pid].score||0} pts · ${sel.size} selected</div>`;
   } else if(r.game==='yatzy'){
