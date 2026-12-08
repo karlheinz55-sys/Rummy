@@ -151,6 +151,7 @@ import * as MJ from './mahjong.js?v=1';
 import * as PT from './property.js?v=1';
 import * as WD from './words.js?v=1';
 import * as Bots from './bots.js?v=5';
+import TFX from './tilefx.js?v=1';
 const FIREBASE_CONFIG={apiKey:"AIzaSyCky8WgwfPWjrq762Ul3JHNoiqTAPXzRxo",authDomain:"rummy-3c052.firebaseapp.com",
   databaseURL:"https://rummy-3c052-default-rtdb.europe-west1.firebasedatabase.app",projectId:"rummy-3c052",
   storageBucket:"rummy-3c052.firebasestorage.app",messagingSenderId:"1023943535555",appId:"1:1023943535555:web:6b5c2634f49eee64dceb76"};
@@ -732,7 +733,7 @@ function scheduleBot(){
     }catch(e){ console.warn('bot',e); botFails++; }
     botBusy=false;
     if(botFails<5) setTimeout(scheduleBot,botFails?1500:0); else toast('A computer player got stuck – tap Resign on its behalf or restart the game');
-  }, Bots.delay(room,a));
+  }, Bots.delay(room,a)+TFX.wait());
 }
 async function botAct(a,bp,key){
   let err=null;
@@ -882,7 +883,7 @@ function tilesView(r){
     if(!s.opened[cur]){ const pts=s.table.filter(x=>x.every(t=>played.includes(t))).reduce((a,x)=>{const f=tFit(x);return a+(f?f.vals.reduce((b,v)=>b+v,0):0);},0); info=`Opening: <b>${pts}</b> / 30 points · `; }
     info+=`Selected: <b>${sel.rack.length}</b> from rack, <b>${sel.table.length}</b> from table · Played this turn: <b>${played.length}</b>`;
   }
-  const sets=s.table.map((x,i)=>`<div class="tset ${tFit(x)?'':'bad'}">${x.map(t=>tileHTML(t,{cls:tsel.has(t)?'tsel':'',attrs:playing?`data-act="tsel" data-id="${t}"`:''})).join('')}${playing?`<button class="plus ${nSel?'glow':''}" data-act="toSet" data-i="${i}">＋</button>`:''}</div>`).join('');
+  const sets=s.table.map((x,i)=>`<div class="tset ${tFit(x)?'':'bad'}">${x.map(t=>tileHTML(t,{cls:tsel.has(t)?'tsel':'',attrs:`data-t="${t}" `+(playing?`data-act="tsel" data-id="${t}"`:'')})).join('')}${playing?`<button class="plus ${nSel?'glow':''}" data-act="toSet" data-i="${i}">＋</button>`:''}</div>`).join('');
   const ctrl=playing?`<div class="tctrl">
       <button class="${nSel?'glow':''}" data-act="newSet">➕ New set</button>
       <button class="ghost" data-act="toRack">↩ Back to rack</button>
@@ -1041,7 +1042,7 @@ function renderPlayer(){
 const FX_GAMES=['property','conquest','island','tiles'];
 function fxSetup(){ if(window.FX) FX.setup(role==='table'&&!!room&&room.status!=='lobby'&&FX_GAMES.includes(room.game)); }
 if(window.FX) FX.setRender(()=>render());
-function render(){ fxSetup(); if(!db) return; if(!role||!code) return renderHome(); if(!room){ $app.innerHTML=`<div class="wrap"><div class="panel"><h2>Room closed</h2><button class="big" data-act="home">Back</button></div></div>`; return; } if(role==='table'&&room.game==='words') WD.ensure(room,()=>{ if(room&&room.game==='words') render(); }); role==='table'?(renderTable(),scheduleBot()):renderPlayer(); }
+function render(){ fxSetup(); if(!db) return; if(!role||!code) return renderHome(); if(!room){ $app.innerHTML=`<div class="wrap"><div class="panel"><h2>Room closed</h2><button class="big" data-act="home">Back</button></div></div>`; return; } if(role==='table'&&room.game==='words') WD.ensure(room,()=>{ if(room&&room.game==='words') render(); }); role==='table'?(TFX.before(),renderTable(),TFX.table(room),scheduleBot()):(renderPlayer(),TFX.phone(room,pid)); }
 window.addEventListener('resize',()=>{ if(!rnTyping()) render(); });
 
 let closeArmed=0, resignArmed=0;
@@ -1087,7 +1088,7 @@ document.addEventListener('click',async e=>{
     case 'tReset': act({type:'reset'},true); return;
     case 'tDraw': act({type:'draw'},true); return;
     case 'tDone': act({type:'done'},true); return;
-    case 'rsel':{ const cur=new Set((room.s.sel||{})[pid]||[]), id=el.dataset.id; cur.has(id)?cur.delete(id):cur.add(id);
+    case 'rsel':{ TFX.tap(); const cur=new Set((room.s.sel||{})[pid]||[]), id=el.dataset.id; cur.has(id)?cur.delete(id):cur.add(id);
       FB.set(FB.ref(db,`rooms/b_${code}/s/sel/${pid}`),[...cur]); return; }
     case 'rClear': FB.set(FB.ref(db,`rooms/b_${code}/s/sel/${pid}`),null); return;
     case 'tSort': tSortMode=tSortMode==='colour'?'number':'colour'; LS.set('tileSort',tSortMode); render(); return;
