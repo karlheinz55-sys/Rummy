@@ -139,7 +139,7 @@
 <script src="art.js"></script>
 <script src="rooms.js?v=1"></script>
 <script src="mjtiles.js?v=1"></script>
-<script src="fx.js?v=2"></script>
+<script src="fx.js?v=3"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -148,9 +148,9 @@
 import * as IB from './island.js?v=1';
 import * as CQ from './conquest.js?v=1';
 import * as MJ from './mahjong.js?v=1';
-import * as PT from './property.js?v=1';
+import * as PT from './property.js?v=2';
 import * as WD from './words.js?v=1';
-import * as Bots from './bots.js?v=5';
+import * as Bots from './bots.js?v=6';
 import TFX from './tilefx.js?v=1';
 const FIREBASE_CONFIG={apiKey:"AIzaSyCky8WgwfPWjrq762Ul3JHNoiqTAPXzRxo",authDomain:"rummy-3c052.firebaseapp.com",
   databaseURL:"https://rummy-3c052-default-rtdb.europe-west1.firebasedatabase.app",projectId:"rummy-3c052",
@@ -964,7 +964,7 @@ function renderTable(){
     const dice=(r.game==='snakes'||r.game==='ludo')&&r.s.dice?`<div class="die">${DICE[r.s.dice]}</div>`:'';
     body=`${banner}<div class="stage">${view}<div class="side">${dice}<div class="log">${r.log.map(l=>`<div>${esc(l)}</div>`).join('')}</div></div></div>`;
   }
-  $app.innerHTML=`<div class="table"><div class="tophead"><div class="code">Room <b>${code}</b> · ${esc(g.name)}</div>
+  $app.innerHTML=`<div class="table g-${r.status==='lobby'?'lobby':r.game}"><div class="tophead"><div class="code">Room <b>${code}</b> · ${esc(g.name)}</div>
     <div class="row"><button class="ghost" data-act="fs">Full screen</button><button class="ghost" data-act="close">Close board</button></div></div>
     <div class="players">${chips||'<div class="muted">No players yet</div>'}</div>${body}</div>${rulesTab()}`;
   const lg=$app.querySelector('.log'); if(lg) lg.scrollTop=lg.scrollHeight;

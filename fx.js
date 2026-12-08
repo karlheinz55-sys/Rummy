@@ -6,7 +6,8 @@
 //   FX.play('dice')                      play a sound now          (names: see SOUNDS below)
 //   FX.later('buy')                      play once tokens/dice have finished moving
 //   FX.dice(id, rollKey, [3,5], size)    HTML for 3D dice; tumbles (with sound) once per new rollKey
-//   FX.pos(id, target, {n:40})           position to DRAW a token at; walks one square at a time toward target
+//   FX.pos(id, target|[waypoints], {n:40,key}) square to DRAW a token on; walks one square at a time
+//   FX.moved(id)                         {at,from,to} of the token's last step (for a slide/hop animation)
 //   FX.lines(id, logArray)               log lines that are new since the last call ([] the first time)
 //   FX.recent(id, value, ms)             {prev,value,age} if value changed less than ms ago, else null
 //   FX.busy()                            true while dice tumble / tokens walk / queued sounds wait (bots wait for it)
@@ -114,22 +115,28 @@
 
   /* ---------------- walking tokens ---------------- */
   const walk=new Map(); let walkTimer=null;
-  // ring board of n squares: walks forward up to `max` steps, otherwise (or backwards) jumps straight there.
-  FX.pos=function(id,target,{n=40,max=12,ms=230,sound='step',back=4}={}){
-    let w=walk.get(id); if(!w){ walk.set(id,{shown:target,target,at:0,jump:0}); return target; }
-    w.ms=ms; w.sound=sound;
-    if(w.target!==target){ w.target=target; const fwd=((target-w.shown)%n+n)%n, bwd=((w.shown-target)%n+n)%n;
-      w.dir=fwd<=max?1:bwd<=back?-1:0; w.n=n; w.at=Math.max(now(),diceUntil)+(w.dir?ms*.6:450); tick(); }
+  // ring board of n squares: walks forward up to `max` steps (or back up to `back`), otherwise jumps straight there.
+  // target may be a list of waypoints, e.g. [square the dice reached, square a card/Busted! sent you to].
+  // opts.key: change it to restart the walk even if the list looks the same.
+  function leg(w,first){ const t=w.target, n=w.n, fwd=((t-w.shown)%n+n)%n, bwd=((w.shown-t)%n+n)%n;
+    w.dir=fwd<=w.max?1:bwd<=w.back?-1:0; w.at=first?Math.max(now(),diceUntil)+(w.dir?w.ms*.6:450):now()+(w.dir?w.ms*2:650); }
+  FX.pos=function(id,target,{n=40,max=12,ms=230,sound='step',back=4,key=null}={}){
+    const list=Array.isArray(target)?target:[target], k=key!=null?String(key):JSON.stringify(list), fin=list[list.length-1];
+    let w=walk.get(id); if(!w){ walk.set(id,{shown:fin,target:fin,queue:[],k,at:0,jump:0}); return fin; }
+    Object.assign(w,{ms,sound,n,max,back});
+    if(w.k!==k){ w.k=k; w.queue=list.slice(); while(w.queue.length>1&&w.queue[0]===w.shown) w.queue.shift(); w.target=w.queue.shift(); leg(w,true); tick(); }
     return w.shown; };
   FX.hopping=id=>{ const w=walk.get(id); return !!w&&now()-(w.jump||0)<260; };
-  FX.walking=id=>{ const w=walk.get(id); return !!w&&w.shown!==w.target; };
+  FX.walking=id=>{ const w=walk.get(id); return !!w&&(w.shown!==w.target||w.queue.length>0); };
+  FX.moved=id=>{ const w=walk.get(id); return w?{at:w.jump,from:w.from,to:w.shown}:null; };
   function tick(){ if(walkTimer) return; let next=Infinity, changed=false; const t=now();
-    for(const w of walk.values()){ if(w.shown===w.target) continue;
-      if(t>=w.at){ if(w.dir) w.shown=((w.shown+w.dir)%w.n+w.n)%w.n; else w.shown=w.target; w.jump=t; w.at=t+w.ms; changed=true; FX.play(w.dir?w.sound:'hop'); }
-      if(w.shown!==w.target) next=Math.min(next,w.at); }
+    for(const w of walk.values()){ if(w.shown===w.target&&w.queue.length){ w.target=w.queue.shift(); leg(w,false); }
+      if(w.shown===w.target) continue;
+      if(t>=w.at){ w.from=w.shown; if(w.dir) w.shown=((w.shown+w.dir)%w.n+w.n)%w.n; else w.shown=w.target; w.jump=t; w.at=t+w.ms; changed=true; FX.play(w.dir?w.sound:'hop'); }
+      if(w.shown!==w.target||w.queue.length) next=Math.min(next,w.shown!==w.target?w.at:t+w.ms); }
     if(changed&&renderFn) renderFn();
     if(next<Infinity) walkTimer=setTimeout(()=>{ walkTimer=null; tick(); },Math.max(16,next-now())); }
-  const animBusy=()=>FX.rolling()||[...walk.values()].some(w=>w.shown!==w.target);
+  const animBusy=()=>FX.rolling()||[...walk.values()].some(w=>w.shown!==w.target||w.queue.length);
   // games with their own animations register a check here so bots wait for them too
   const busyFns=[]; FX.addBusy=fn=>{ if(!busyFns.includes(fn)) busyFns.push(fn); };
   FX.busy=()=>animBusy()||queue.length>0||busyFns.some(f=>{ try{ return f(); }catch{ return false; } });

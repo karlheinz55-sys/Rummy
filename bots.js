@@ -6,7 +6,7 @@
 import * as IB from './island.js?v=1';
 import * as CQ from './conquest.js?v=1';
 import * as MJ from './mahjong.js?v=1';
-import * as PT from './property.js?v=1';
+import * as PT from './property.js?v=2';
 import * as WD from './words.js?v=1';
 
 export const LEVELS=['easy','medium','hard'];
