@@ -64,6 +64,14 @@
     tile(){ noise(.04,{vol:.12,freq:3000,q:3}); tone(900,.05,{type:'triangle',vol:.08,to:1300}); },
     tiledrop(){ knock(0,.3,420); noise(.03,{vol:.12,at:.01,freq:4500,q:5}); },
     shuffle(){ for(let k=0;k<14;k++) knock(k*.04+Math.random()*.02,.1,380+Math.random()*200); },
+    // chess battles
+    swing(){ noise(.22,{vol:.22,freq:600,to:3500,q:1.5}); },
+    clang(){ [523,1187,1739,2631].forEach((f,k)=>tone(f,.5-k*.08,{type:'sine',vol:.12-k*.02})); noise(.05,{vol:.25,freq:5000,q:2}); },
+    zap(){ tone(1400,.35,{type:'sawtooth',vol:.07,to:120}); noise(.3,{vol:.12,freq:3000,q:8,to:800}); },
+    magic(){ [1047,1319,1568,2093,2637].forEach((f,k)=>tone(f,.25,{type:'sine',vol:.08,at:k*.05})); noise(.4,{vol:.05,freq:8000,q:3}); },
+    thud(){ tone(110,.25,{type:'sine',vol:.4,to:50}); noise(.12,{vol:.25,freq:500,type:'lowpass'}); },
+    check(){ for(let k=0;k<2;k++){ tone(988,.14,{type:'square',vol:.07,at:k*.3}); tone(740,.14,{type:'square',vol:.07,at:k*.3+.15}); } },
+    mate(){ [[196,0],[233,.25],[294,.5]].forEach(([f,at])=>tone(f,.6,{type:'sawtooth',vol:.06,at})); tone(98,1.4,{type:'sine',vol:.3,at:.75,to:70}); noise(1,{vol:.2,at:.75,freq:300,type:'lowpass'}); },
     bell(){ tone(1760,.8,{type:'sine',vol:.12}); tone(2640,.6,{type:'sine',vol:.05}); },
   };
   FX.SOUNDS=Object.keys(SOUNDS);
