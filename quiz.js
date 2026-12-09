@@ -219,12 +219,12 @@ export const RULES=[
 /* ---------- tablet view ---------- */
 const FXg=()=>globalThis.FX;
 const now=()=>typeof performance!=='undefined'?performance.now():0;
-const C0=500, R_IN=400, R_OUT=482;
+const C0=500, R_IN=372, R_OUT=486, HQ_IN=350, HQ_OUT=497, SP0=318, SPD=45;
 const ang=i=>(-90+i*360/RING)*Math.PI/180;
 const P=(r,a)=>[C0+r*Math.cos(a),C0+r*Math.sin(a)];
 export function nodeXY(n){ if(n===HUB) return [C0,C0];
   if(n<RING) return P(NODES[n].t==='hq'?(R_IN+R_OUT)/2:(R_IN+R_OUT)/2,ang(n));
-  const nd=NODES[n]; return P(345-(nd.j-1)*47,ang(7*nd.k)); }
+  const nd=NODES[n]; return P(SP0-(nd.j-1)*SPD,ang(7*nd.k)); }
 const f1=x=>x.toFixed(1);
 function sector(i,r1,r2,pad=.012){ const a1=ang(i-.5)+pad, a2=ang(i+.5)-pad, [x1,y1]=P(r2,a1),[x2,y2]=P(r2,a2),[x3,y3]=P(r1,a2),[x4,y4]=P(r1,a1);
   return `M${f1(x1)} ${f1(y1)} A${r2} ${r2} 0 0 1 ${f1(x2)} ${f1(y2)} L${f1(x3)} ${f1(y3)} A${r1} ${r1} 0 0 0 ${f1(x4)} ${f1(y4)}Z`; }
@@ -238,41 +238,86 @@ export function wheelSVG(sl,col,R,x=0,y=0,extra=''){ let g=`<g transform="transl
 export function wheelIcon(sl,col,px){ return `<svg width="${px}" height="${px}" viewBox="-60 -60 120 120" style="vertical-align:middle">${wheelSVG(sl,col,50)}</svg>`; }
 
 let boardSVG=null; // static part, built once
+const lg=(id,c1,c2,x2=0,y2=1)=>`<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient>`;
 function staticBoard(){ if(boardSVG) return boardSVG;
-  let g=`<defs><radialGradient id="qzbg" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#2b2f6b"/><stop offset=".75" stop-color="#191a44"/><stop offset="1" stop-color="#0d0d2a"/></radialGradient>
-    <radialGradient id="qzhub" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#fff6d8"/><stop offset="1" stop-color="#f1c94a"/></radialGradient>
-    <filter id="qzsh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="3" stdDeviation="4" flood-opacity=".45"/></filter></defs>
-    <circle cx="500" cy="500" r="498" fill="#d9a72b"/><circle cx="500" cy="500" r="490" fill="url(#qzbg)"/>`;
-  // twinkly dots in the background
-  for(let k=0;k<70;k++){ const a=k*2.399, rr=90+((k*137)%300); const [x,y]=P(rr,a); g+=`<circle cx="${f1(x)}" cy="${f1(y)}" r="${1+(k%3)*.7}" fill="#fff" opacity="${.15+(k%4)*.1}"/>`; }
-  // spokes
+  let d=`<radialGradient id="qzbg" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#34407e"/><stop offset=".7" stop-color="#1e2456"/><stop offset="1" stop-color="#11143a"/></radialGradient>
+    <radialGradient id="qzhub" cx="42%" cy="35%" r="70%"><stop offset="0" stop-color="#fffbe9"/><stop offset=".55" stop-color="#ffd85c"/><stop offset="1" stop-color="#c98a00"/></radialGradient>
+    <linearGradient id="qzrim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe9a0"/><stop offset=".35" stop-color="#d9a22b"/><stop offset=".65" stop-color="#a8740f"/><stop offset="1" stop-color="#f3c95a"/></linearGradient>
+    <radialGradient id="qzshine" cx="50%" cy="0%" r="90%"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <filter id="qzsh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="4" stdDeviation="4" flood-opacity=".5"/></filter>
+    <filter id="qzsm" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="2" stdDeviation="2" flood-opacity=".45"/></filter>`;
+  CATS.forEach((c,k)=>{ d+=lg('qzc'+k,shade(c.c,.28),shade(c.c,-.18)); d+=lg('qzh'+k,shade(c.c,.4),shade(c.c,-.3)); });
+  d+=lg('qzag','#6a54b8','#2e2160');
+  let g=`<defs>${d}</defs>
+    <circle cx="500" cy="500" r="500" fill="#7a5208"/><circle cx="500" cy="500" r="496" fill="url(#qzrim)"/><circle cx="500" cy="500" r="${HQ_OUT-2}" fill="#3a2a05"/>`;
+  // studs on the gold rim
+  for(let k=0;k<84;k++){ const [x,y]=P(498,ang(k/2+.25)); g+=`<circle cx="${f1(x)}" cy="${f1(y)}" r="1.6" fill="#fff6cf" opacity=".8"/>`; }
+  g+=`<circle cx="500" cy="500" r="${HQ_OUT-4}" fill="url(#qzbg)"/>`;
+  // stars in the sky between the spokes
+  for(let k=0;k<90;k++){ const a=k*2.399, rr=125+((k*137)%215); const [x,y]=P(rr,a); g+=`<circle cx="${f1(x)}" cy="${f1(y)}" r="${1+(k%3)*.8}" fill="#fff" opacity="${.12+(k%4)*.1}"/>`; }
+  // faint category pie between the spokes (shows which colours lie where)
+  for(let k=0;k<6;k++){ const a1=ang(7*k)+.06, a2=ang(7*k+7)-.06, [x1,y1]=P(R_IN-28,a1),[x2,y2]=P(R_IN-28,a2);
+    g+=`<path d="M500 500 L${f1(x1)} ${f1(y1)} A${R_IN-28} ${R_IN-28} 0 0 1 ${f1(x2)} ${f1(y2)}Z" fill="#fff" opacity="${k%2?.035:.06}"/>`; }
+  // spoke tracks
   for(let k=0;k<6;k++){ const a=ang(7*k)*180/Math.PI;
-    g+=`<rect x="0" y="-31" width="300" height="62" rx="10" fill="#0c0c22" opacity=".55" transform="translate(500 500) rotate(${a})" />`; }
-  // ring squares
-  for(let i=0;i<RING;i++){ const nd=NODES[i];
-    if(nd.t==='hq') continue;
-    const fill=nd.t==='again'?'#3b2a63':CATS[nd.c].c, [x,y]=nodeXY(i), rot=(ang(i)*180/Math.PI)+90;
-    g+=`<path d="${sector(i,R_IN,R_OUT)}" fill="${fill}" stroke="#0d0d2a" stroke-width="3"/>`;
-    g+=`<path d="${sector(i,R_OUT-12,R_OUT-2,.03)}" fill="#fff" opacity=".22"/>`;
-    g+=`<text x="${f1(x)}" y="${f1(y)}" font-size="${nd.t==='again'?27:25}" text-anchor="middle" dominant-baseline="central" transform="rotate(${f1(rot)} ${f1(x)} ${f1(y)})">${nd.t==='again'?'🎲':CATS[nd.c].i}</text>`; }
-  // slice squares (bigger, with a star)
-  for(let k=0;k<6;k++){ const i=7*k, c=CATS[k], [x,y]=nodeXY(i), rot=(ang(i)*180/Math.PI)+90;
-    g+=`<path d="${sector(i,R_IN-22,R_OUT+12,-.07)}" fill="${shade(c.c,-.25)}" stroke="#f5d36b" stroke-width="5" filter="url(#qzsh)"/>
-      <path d="${sector(i,R_IN-14,R_OUT+4,-.05)}" fill="${c.c}"/>
-      <text x="${f1(x)}" y="${f1(y)}" font-size="38" text-anchor="middle" dominant-baseline="central" transform="rotate(${f1(rot)} ${f1(x)} ${f1(y)})">${c.i}</text>`;
-    const [sx,sy]=P(R_OUT+2,ang(i)); g+=`<text x="${f1(sx)}" y="${f1(sy)}" font-size="22" text-anchor="middle" dominant-baseline="central">⭐</text>`; }
+    g+=`<rect x="95" y="-38" width="${HQ_IN-95}" height="76" rx="14" fill="#0a0b26" opacity=".6" transform="translate(500 500) rotate(${a})"/>`; }
+  // ring track underneath
+  g+=`<circle cx="500" cy="500" r="${(R_IN+R_OUT)/2}" fill="none" stroke="#0a0b26" stroke-width="${R_OUT-R_IN+10}"/>`;
+  const label=(x,y,rot,txt,size,fill='#fff')=>{ rot=((rot%360)+360)%360; if(rot>90&&rot<270) rot-=180; return `<text x="${f1(x)}" y="${f1(y)}" font-size="${size}" font-weight="900" text-anchor="middle" dominant-baseline="central" fill="${fill}" stroke="rgba(0,0,0,.55)" stroke-width="${size/6}" paint-order="stroke" style="font-family:Fredoka,Nunito,'Arial Black',sans-serif" transform="rotate(${f1(rot)} ${f1(x)} ${f1(y)})">${txt}</text>`; };
+  // ring squares: shiny tiles, big icons
+  for(let i=0;i<RING;i++){ const nd=NODES[i]; if(nd.t==='hq') continue;
+    const fill=nd.t==='again'?'url(#qzag)':`url(#qzc${nd.c})`, rot=(ang(i)*180/Math.PI)+90, [x,y]=P(R_IN+(R_OUT-R_IN)*.56,ang(i));
+    g+=`<path d="${sector(i,R_IN,R_OUT,.01)}" fill="${fill}" stroke="#0a0b26" stroke-width="2.5"/>
+      <path d="${sector(i,R_IN+5,R_OUT-5,.022)}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2"/>
+      <path d="${sector(i,R_OUT-30,R_OUT-5,.024)}" fill="url(#qzshine)"/>`;
+    g+=`<text x="${f1(x)}" y="${f1(y)}" font-size="${nd.t==='again'?38:36}" text-anchor="middle" dominant-baseline="central">${nd.t==='again'?'🎲':CATS[nd.c].i}</text>`;
+    if(nd.t==='again'){ const [lx,ly]=P(R_IN+16,ang(i)); g+=label(lx,ly,rot,'AGAIN',11); } }
+  // slice squares: big, gold-framed, with the category name
+  for(let k=0;k<6;k++){ const i=7*k, c=CATS[k], rot=(ang(i)*180/Math.PI)+90, [x,y]=P(HQ_IN+(HQ_OUT-HQ_IN)*.55,ang(i)), [lx,ly]=P(HQ_IN+19,ang(i)), [sx,sy]=P(HQ_OUT-12,ang(i));
+    g+=`<path d="${sector(i,HQ_IN,HQ_OUT,-.085)}" fill="url(#qzrim)" stroke="#5a3a00" stroke-width="3" filter="url(#qzsh)"/>
+      <path d="${sector(i,HQ_IN+7,HQ_OUT-7,-.075)}" fill="url(#qzh${k})"/>
+      <path d="${sector(i,HQ_OUT-48,HQ_OUT-7,-.073)}" fill="url(#qzshine)"/>
+      <text x="${f1(x)}" y="${f1(y)}" font-size="54" text-anchor="middle" dominant-baseline="central">${c.i}</text>
+      ${label(lx,ly,rot,c.n.replace(' & ',' &amp; ').toUpperCase(),c.n.length>12?11:14)}
+      <text x="${f1(sx)}" y="${f1(sy)}" font-size="20" text-anchor="middle" dominant-baseline="central">⭐</text>`; }
   // spoke squares
   for(let n=RING;n<HUB;n++){ const nd=NODES[n], {x,y,a}=spokeRect(n);
-    g+=`<g transform="translate(${f1(x)} ${f1(y)}) rotate(${f1(a)})"><rect x="-21" y="-27" width="42" height="54" rx="8" fill="${CATS[nd.c].c}" stroke="#0d0d2a" stroke-width="3"/><rect x="-17" y="-23" width="10" height="46" rx="4" fill="#fff" opacity=".2"/></g>
-      <text x="${f1(x)}" y="${f1(y)}" font-size="24" text-anchor="middle" dominant-baseline="central">${CATS[nd.c].i}</text>`; }
-  // hub
-  g+=`<circle cx="500" cy="500" r="112" fill="#0d0d2a"/>`;
-  for(let c=0;c<6;c++){ const a1=ang(7*c)-Math.PI/6, a2=ang(7*c)+Math.PI/6, [x1,y1]=P(104,a1),[x2,y2]=P(104,a2);
-    g+=`<path d="M500 500 L${f1(x1)} ${f1(y1)} A104 104 0 0 1 ${f1(x2)} ${f1(y2)}Z" fill="${CATS[c].c}" opacity=".9"/>`; }
-  g+=`<circle cx="500" cy="500" r="74" fill="url(#qzhub)" stroke="#8a5a00" stroke-width="4"/>
-    <text x="500" y="492" font-size="29" font-weight="900" text-anchor="middle" fill="#5a2d00" font-family="Fredoka,Nunito,Arial Black,sans-serif">Slimkop</text>
-    <text x="500" y="520" font-size="13" font-weight="800" text-anchor="middle" fill="#8a4a00" font-family="Nunito,Arial,sans-serif" letter-spacing="1">KNOW-IT-ALL WHEEL</text>`;
+    g+=`<g transform="translate(${f1(x)} ${f1(y)}) rotate(${f1(a)})"><rect x="-21" y="-33" width="42" height="66" rx="9" fill="url(#qzc${nd.c})" stroke="#0a0b26" stroke-width="2.5"/>
+      <rect x="-17" y="-29" width="34" height="58" rx="6" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2"/><rect x="-17" y="-29" width="12" height="58" rx="5" fill="#fff" opacity=".22"/></g>
+      <text x="${f1(x)}" y="${f1(y)}" font-size="33" text-anchor="middle" dominant-baseline="central">${CATS[nd.c].i}</text>`; }
+  // hub: coloured petals + golden dome
+  g+=`<circle cx="500" cy="500" r="104" fill="#0a0b26"/>`;
+  for(let c=0;c<6;c++){ const a1=ang(7*c)-Math.PI/6+.02, a2=ang(7*c)+Math.PI/6-.02, [x1,y1]=P(98,a1),[x2,y2]=P(98,a2);
+    g+=`<path d="M500 500 L${f1(x1)} ${f1(y1)} A98 98 0 0 1 ${f1(x2)} ${f1(y2)}Z" fill="url(#qzc${c})"/>`; }
+  g+=`<circle cx="500" cy="500" r="70" fill="url(#qzhub)" stroke="#7a4a00" stroke-width="4" filter="url(#qzsh)"/>
+    <ellipse cx="486" cy="470" rx="34" ry="14" fill="#fff" opacity=".45"/>
+    <text x="500" y="500" font-size="26" font-weight="900" text-anchor="middle" fill="#5a2d00" style="font-family:Fredoka,Nunito,'Arial Black',sans-serif">Slimkop</text>
+    <text x="500" y="522" font-size="11" font-weight="800" text-anchor="middle" fill="#7a4200" font-family="Nunito,Arial,sans-serif" letter-spacing="1.5" style="font-family:Nunito,Arial,sans-serif">QUIZ · 👑 FINAL</text>`;
   return boardSVG=g; }
+
+// cute 3D-look playing piece: shaded body + round head with a face, a slice-wheel badge on its tummy
+let pawnDefs=null;
+function pawnGrads(){ if(pawnDefs) return pawnDefs;
+  return pawnDefs='<defs>'+PCOL.map((c,k)=>`<radialGradient id="qzp${k}" cx="35%" cy="28%" r="75%"><stop offset="0" stop-color="${shade(c,.75)}"/><stop offset=".45" stop-color="${c}"/><stop offset="1" stop-color="${shade(c,c==='#ffffff'?-.45:-.5)}"/></radialGradient>`).join('')+'</defs>'; }
+export function pawnSVG(r,p,x,y,sc,{cur=false,hop=false,crown=false,t=0}={}){
+  const k=Math.max(0,r.order.indexOf(p)), g=`url(#qzp${k})`, sl=slices(r.s,p);
+  let pie=''; for(let c=0;c<6;c++){ const a1=(-90+c*60)*Math.PI/180, a2=(-30+c*60)*Math.PI/180, rr=10;
+    pie+=`<path d="M0 0 L${f1(rr*Math.cos(a1))} ${f1(rr*Math.sin(a1))} A${rr} ${rr} 0 0 1 ${f1(rr*Math.cos(a2))} ${f1(rr*Math.sin(a2))}Z" fill="${sl.includes(String(c))?CATS[c].c:'#3a3350'}" stroke="#1b1530" stroke-width="1"/>`; }
+  return `<g transform="translate(${f1(x)} ${f1(y)}) scale(${sc})">
+    ${cur?`<ellipse class="qzglow" cx="0" cy="0" rx="34" ry="13" fill="none" stroke="#ffe27a" stroke-width="5"/>`:''}
+    <ellipse cx="0" cy="1" rx="24" ry="9" fill="#000" opacity=".4"/>
+    <g class="qzpawn${hop?' hop':''}${cur?' bob':''}">
+      <ellipse cx="0" cy="-4" rx="23" ry="9" fill="${g}" stroke="#1b1530" stroke-width="2"/>
+      <path d="M-21 -5 Q-24 -30 -11 -42 L11 -42 Q24 -30 21 -5 Q0 4 -21 -5Z" fill="${g}" stroke="#1b1530" stroke-width="2"/>
+      <g transform="translate(0 -21)"><circle r="12" fill="#fff" stroke="#1b1530" stroke-width="1.5"/>${pie}</g>
+      <circle cx="0" cy="-58" r="19" fill="${g}" stroke="#1b1530" stroke-width="2"/>
+      <ellipse cx="-7" cy="-66" rx="6" ry="4" fill="#fff" opacity=".55"/>
+      <g class="qzeyes" style="animation-delay:-${(k*1.3).toFixed(1)}s"><ellipse cx="-6.5" cy="-57" rx="4.6" ry="5.6" fill="#fff"/><ellipse cx="6.5" cy="-57" rx="4.6" ry="5.6" fill="#fff"/><circle cx="-5.6" cy="-56" r="2.7" fill="#1b1530"/><circle cx="7.4" cy="-56" r="2.7" fill="#1b1530"/><circle cx="-4.8" cy="-57.4" r=".9" fill="#fff"/><circle cx="8.2" cy="-57.4" r=".9" fill="#fff"/></g>
+      <ellipse cx="-13" cy="-50" rx="3.6" ry="2.2" fill="#ff7a9a" opacity=".75"/><ellipse cx="13" cy="-50" rx="3.6" ry="2.2" fill="#ff7a9a" opacity=".75"/>
+      <path d="M-5 -49 Q0 ${cur?-43:-45} 5 -49" fill="${cur?'#7a1f3a':'none'}" stroke="#1b1530" stroke-width="2" stroke-linecap="round"/>
+      ${crown?`<path d="M-12 -74 L-12 -84 L-6 -79 L0 -87 L6 -79 L12 -84 L12 -74Z" fill="#ffd23f" stroke="#7a4a00" stroke-width="1.5"/>`:''}
+    </g></g>`; }
+export function pawnIcon(r,p,px){ return `<svg width="${px}" height="${px}" viewBox="-32 -92 64 98" style="vertical-align:middle;overflow:visible">${pawnGrads()}${pawnSVG(r,p,0,0,1,{crown:done(r,p)})}</svg>`; }
 
 // token walking: each player's token steps along the path of its last move
 const W={}; const STEP=300; let pend=[], lastRes=-1, lastQ=-1, lastTurn=null, resAt=-1e9, spoken=-1;
@@ -333,7 +378,7 @@ export function view(r,bsArg){
   const s=N(r), playing=r.status==='playing', c=cur(r), FX=FXg(), t=now();
   const bs=boardSize();
   // dice first (so a new roll starts tumbling before the token sets off)
-  const dsz=Math.round(bs*.085);
+  const dsz=Math.round(bs*.07);
   const dice=s.die&&playing&&(s.phase==='move'||s.phase==='roll'||walkingAny())?(FX?FX.dice('qzd',s.rollN||0,[s.die],dsz):`<div style="font-size:${dsz}px">${'⚀⚁⚂⚃⚄⚅'[s.die-1]}</div>`):'';
   if(FX&&s.die&&!dice) FX.dice('qzd',s.rollN||0,[s.die],dsz);
   const at={}; let walking=false; const hops={};
@@ -348,18 +393,19 @@ export function view(r,bsArg){
   if(showRes&&FX) FX.rerender(RES_MS-(t-resAt)+30);
   // destinations
   const D=playing&&s.phase==='move'&&!walking?s.dests:[];
-  let hl='';
+  let hl='', nums='';
   D.forEach((n,k)=>{ const [x,y]=nodeXY(n);
-    const shape=n===HUB?`<circle cx="500" cy="500" r="80"`:n<RING?`<path d="${sector(n,NODES[n].t==='hq'?R_IN-22:R_IN,NODES[n].t==='hq'?R_OUT+12:R_OUT)}"`
-      :(()=>{ const {x:sx,y:sy,a}=spokeRect(n); return `<rect x="-24" y="-30" width="48" height="60" rx="9" transform="translate(${f1(sx)} ${f1(sy)}) rotate(${f1(a)})"`; })();
+    const shape=n===HUB?`<circle cx="500" cy="500" r="100"`:n<RING?`<path d="${sector(n,NODES[n].t==='hq'?HQ_IN:R_IN,NODES[n].t==='hq'?HQ_OUT:R_OUT,NODES[n].t==='hq'?-.085:.01)}"`
+      :(()=>{ const {x:sx,y:sy,a}=spokeRect(n); return `<rect x="-23" y="-35" width="46" height="70" rx="10" transform="translate(${f1(sx)} ${f1(sy)}) rotate(${f1(a)})"`; })();
     hl+=`${shape} class="qzdest" data-act="qzMove" data-to="${n}"/>`;
-    const [bx,by]=n===HUB?[500,420]:[x,y]; hl+=`<g class="qznum" data-act="qzMove" data-to="${n}"><circle cx="${f1(bx)}" cy="${f1(by-30)}" r="17" fill="#fff" stroke="#111" stroke-width="3"/><text x="${f1(bx)}" y="${f1(by-29)}" font-size="20" font-weight="900" text-anchor="middle" dominant-baseline="central" fill="#111">${k+1}</text></g>`; });
+    const [bx,by]=n===HUB?[500,410]:[x,y]; nums+=`<g class="qznum" data-act="qzMove" data-to="${n}"><circle cx="${f1(bx)}" cy="${f1(by-30)}" r="21" fill="#fff" stroke="#111" stroke-width="3"/><text x="${f1(bx)}" y="${f1(by-29)}" font-size="25" font-weight="900" text-anchor="middle" dominant-baseline="central" fill="#111">${k+1}</text></g>`; });
   // tokens (several on one square sit in a little circle)
   const groups={}; alive(r).forEach(p=>(groups[at[p]]=groups[at[p]]||[]).push(p));
-  let toks='';
-  Object.entries(groups).forEach(([n,ps])=>{ const [x,y]=nodeXY(+n), m=ps.length, rad=m===1?0:+n===HUB?48:20, R=+n===HUB?30:m>2?19:23;
-    ps.forEach((p,k)=>{ const a=-Math.PI/2+k*2*Math.PI/m, tx=x+rad*Math.cos(a), ty=y+rad*Math.sin(a), me=playing&&p===c;
-      toks+=`<g class="qztok${me?' cur':''}${hops[p]?' hop':''}">${me?`<circle cx="${f1(tx)}" cy="${f1(ty)}" r="${R*1.55}" class="qzring" fill="none" stroke="${colorOf(r,p)}" stroke-width="5"/>`:''}${wheelSVG(slices(s,p),colorOf(r,p),R,tx,ty)}</g>`; }); });
+  const pcs=[];
+  Object.entries(groups).forEach(([n,ps])=>{ const [x,y]=nodeXY(+n), m=ps.length, hub=+n===HUB, rad=m===1?0:hub?54:m>2?28:22, sc=hub?(m>3?1.05:1.25):m>2?.95:m>1?1.1:1.38;
+    ps.forEach((p,k)=>{ const a=-Math.PI/2+k*2*Math.PI/m+(hub?0:.4), tx=x+rad*Math.cos(a), ty=y+rad*Math.sin(a)+14*sc;
+      pcs.push({y:ty,svg:pawnSVG(r,p,tx,ty,sc,{cur:playing&&p===c,hop:hops[p],crown:done(r,p),t})}); }); });
+  const toks=pawnGrads()+pcs.sort((a,b)=>a.y-b.y).map(o=>o.svg).join('');
   // middle overlay: question / result / category picker / roll button
   let over='';
   if(playing&&!walking){
@@ -373,25 +419,26 @@ export function view(r,bsArg){
   } else if(!playing&&showRes) over=card(r,{c:s.res.c,i:s.res.i,o:s.res.o,f:s.res.f,sl:s.res.sl},{res:s.res,say:s.res.k<0,key:'q'+(s.res.n-1)});
   const midBtn=playing&&!walking&&!over&&s.phase==='roll'&&!isBot(r,c)?`<button class="qzroll" data-act="qzRoll">🎲 Roll</button>`:'';
   const midDice=!over&&dice?`<div class="qzdice">${dice}</div>`:'';
-  const board=`<div class="qzwrap" style="--bs:${bs}px"><svg class="qzsvg" viewBox="0 0 1000 1000" width="${bs}" height="${bs}">${staticBoard()}${hl}${toks}</svg>
+  const board=`<div class="qzwrap" style="--bs:${bs}px"><svg class="qzsvg" viewBox="0 0 1000 1000" width="${bs}" height="${bs}">${staticBoard()}${hl}${toks}${nums}</svg>
     ${midDice}${midBtn?`<div class="qzmid">${midBtn}</div>`:''}${over?`<div class="qzover">${over}</div>`:''}</div>`;
   // side panel
   const rows=r.order.map((p,k)=>{ const out=s.out[p];
-    return `<div class="qzpl ${playing&&p===c?'cur':''} ${out?'out':''}">${wheelIcon(slices(s,p),colorOf(r,p),38)}
+    return `<div class="qzpl ${playing&&p===c?'cur':''} ${out?'out':''}">${pawnIcon(r,p,44)}${wheelIcon(slices(s,p),colorOf(r,p),30)}
       <div class="nmw"><b>${r.players[p].bot?'🤖 ':r.players[p].local?'🖐 ':''}${esc(nameOf(r,p))}</b><small>${out?'left the game':`${slices(s,p).length} of ${s.need||6} slices${done(r,p)?' – go to the middle! 👑':''}`}</small></div>
       <div class="w">${r.players[p].wins||0}🏆</div></div>`; }).join('');
   let stat='';
   if(playing){ const bot=isBot(r,s.phase==='fpick'?s.picker:c);
-    stat=`<div class="qzstat"><span>${wheelIcon(slices(s,c),colorOf(r,c),30)}</span><div><b>${esc(nameOf(r,c))}'s turn</b><small>${walking?'Moving…':bot?'🤖 Thinking…':hint(r)}</small></div></div>`; }
-  const side=`${stat}<div class="qzbox">${rows}</div>
+    stat=`<div class="qzstat"><span>${pawnIcon(r,c,46)}</span><div><b>${esc(nameOf(r,c))}'s turn</b><small>${walking?'Moving…':bot?'🤖 Thinking…':hint(r)}</small></div></div>`; }
+  const legend=`<div class="qzbox qzleg">${CATS.map(x=>`<span style="--cc:${x.c}">${x.i} ${esc(x.n)}</span>`).join('')}</div>`;
+  const side=`${stat}<div class="qzbox">${rows}</div>${legend}
     <div class="qzbox qzlog">${(r.log||[]).slice(-6).map(l=>`<div>${esc(l)}</div>`).join('')}</div>
     <div class="row" style="justify-content:center"><button class="ghost" data-act="qzSpeak">${speakOn?'🗣 Reading aloud: on':'🤐 Reading aloud: off'}</button></div>
     <div class="muted" style="text-align:center;font-size:12.5px">${s.mode==='say'?'Say-it-out-loud mode':'Tap-an-answer mode'} · ${s.need===4?'Quick game (4 slices)':'Full game (6 slices)'}</div>`;
   return `<div class="qzstage">${board}<div class="qzside">${side}</div></div>`;
 }
 export function boardSize(){ if(typeof window==='undefined') return 700; const W=window.innerWidth, H=window.innerHeight;
-  if(H>W*1.1) return Math.max(300,Math.min(W-24,H-380,900)); // portrait tablet: big board, players + log underneath
-  return Math.max(300,Math.min(W>900?W-360:W-24,H-(W>900?90:330),900)); }
+  if(H>W*1.1) return Math.max(300,Math.min(W-16,H-300,1100)); // portrait tablet: big board, players + log underneath
+  return Math.max(300,Math.min(W>900?W-300:W-16,H-(W>900?64:300),1100)); }
 
 /* ---------- lobby ---------- */
 export function lobby(r){ const m=modeOf(r), l=needOf(r);
@@ -407,7 +454,7 @@ const destLabel=n=>{ const nd=NODES[n]; if(n===HUB) return '🎯 The middle'+'';
   const c=CATS[nd.c]; return `${c.i} ${c.n}${nd.t==='hq'?' ⭐ slice square':''}`; };
 export function phone(r,pid,myTurn){
   const s=N(r), c=cur(r), playing=r.status==='playing', sl=slices(s,pid);
-  let h=`<div class="qzph"><div class="qzme">${wheelIcon(sl,colorOf(r,pid),74)}<div><b>${sl.length} of ${s.need||6} slices</b><div class="muted">${s.out[pid]?'You left the game':done(r,pid)?'👑 Get to the middle for the final question!':sl.length?sl.split('').map(k=>CATS[k].i).join(' '):'No slices yet'}</div></div></div>`;
+  let h=`<div class="qzph"><div class="qzme">${pawnIcon(r,pid,78)}${wheelIcon(sl,colorOf(r,pid),58)}<div><b>${sl.length} of ${s.need||6} slices</b><div class="muted">${s.out[pid]?'You left the game':done(r,pid)?'👑 Get to the middle for the final question!':sl.length?sl.split('').map(k=>CATS[k].i).join(' '):'No slices yet'}</div></div></div>`;
   let small='';
   if(!playing){ return {small:'',controls:h+`</div>`}; }
   if(s.out[pid]) return {small:'You left this game',controls:h+`</div>`};
@@ -460,16 +507,27 @@ if(typeof document!=='undefined'&&!document.getElementById('qzcss')){ const st=d
 .table.g-quiz{gap:8px;padding-top:8px}
 .qzstage{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;align-items:flex-start;width:100%}
 .qzwrap{position:relative;width:var(--bs);height:var(--bs);flex:none}
-.qzsvg{display:block;width:100%;height:100%;filter:drop-shadow(0 10px 24px rgba(0,0,0,.55));touch-action:manipulation}
+.qzsvg{display:block;overflow:visible;width:100%;height:100%;filter:drop-shadow(0 10px 24px rgba(0,0,0,.55));touch-action:manipulation}
 .qzsvg text{pointer-events:none;font-family:"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",Nunito,sans-serif}
 .qzdest{fill:#fff;fill-opacity:.18;stroke:#fff;stroke-width:6;cursor:pointer;animation:qzglow 1s ease-in-out infinite}
 .qznum{cursor:pointer}
+.qzpawn{transform-origin:0 0}
+.qzpawn.bob{animation:qzbobp 1.1s ease-in-out infinite}
+@keyframes qzbobp{50%{transform:translateY(-6px)}}
+.qzpawn.hop{animation:qzhopp .3s ease-out}
+@keyframes qzhopp{0%{transform:translateY(-26px) scale(.92,1.08)}70%{transform:translateY(2px) scale(1.08,.92)}100%{transform:none}}
+.qzeyes{animation:qzblink 4.2s infinite;transform-box:fill-box;transform-origin:center}
+@keyframes qzblink{0%,95%,100%{transform:none}97%{transform:scaleY(.1)}}
+.qzglow{animation:qzglowp 1.1s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes qzglowp{50%{opacity:.35;transform:scale(1.2)}}
+.qzleg{display:grid;grid-template-columns:1fr 1fr;gap:5px;font-size:13px;font-weight:800}
+.qzleg span{background:var(--cc);border-radius:8px;padding:3px 7px;text-shadow:0 1px 2px rgba(0,0,0,.5)}
 @keyframes qzglow{50%{fill-opacity:.42;stroke:#ffe27a}}
 .qztok.hop{animation:qzhop .26s ease-out}
 @keyframes qzhop{0%{transform:translateY(-14px)}100%{transform:none}}
 .qzring{animation:qzpulse 1.2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
 @keyframes qzpulse{50%{opacity:.35;transform:scale(1.12)}}
-.qzdice{position:absolute;left:36%;top:30%;transform:translate(-50%,-50%);pointer-events:none}
+.qzdice{position:absolute;left:37.5%;top:29%;transform:translate(-50%,-50%);pointer-events:none}
 .qzmid{position:absolute;left:63%;top:71%;transform:translate(-50%,-50%)}
 .qzroll{font-size:calc(var(--bs)*.032);padding:.55em 1em;border-radius:999px;background:linear-gradient(#ffd84d,#f0a400);color:#3a2200;font-weight:900;border:3px solid #fff;box-shadow:0 6px 18px rgba(0,0,0,.5);animation:qzbob 1.4s ease-in-out infinite;cursor:pointer}
 @keyframes qzbob{50%{transform:scale(1.07)}}
@@ -497,7 +555,7 @@ if(typeof document!=='undefined'&&!document.getElementById('qzcss')){ const st=d
 .qzcats{display:grid;grid-template-columns:repeat(3,1fr);gap:.45em;padding:.4em .7em .8em}
 .qzcats button{background:var(--cc);color:#fff;border-radius:14px;font-size:1.3em;padding:.35em .2em;display:flex;flex-direction:column;align-items:center;text-shadow:0 1px 2px rgba(0,0,0,.4)}
 .qzcats button span{font-size:.5em;font-weight:900}
-.qzside{flex:1;min-width:250px;max-width:330px;display:flex;flex-direction:column;gap:10px}
+.qzside{flex:1;min-width:240px;max-width:280px;display:flex;flex-direction:column;gap:10px}
 .qzbox{background:rgba(0,0,0,.28);border-radius:14px;padding:8px 10px}
 .qzpl{display:flex;align-items:center;gap:8px;padding:5px 4px;border-radius:10px}
 .qzpl.cur{background:rgba(255,215,80,.18);box-shadow:inset 0 0 0 2px #f5c542}
