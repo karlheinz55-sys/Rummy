@@ -117,6 +117,9 @@
     bell(){ tone(1760,.8,{type:'sine',vol:.12}); tone(2640,.6,{type:'sine',vol:.05}); },
   };
   FX.SOUNDS=Object.keys(SOUNDS);
+  // extra sound packs (e.g. cardsound.js) add their own: fn(ctx, master) is called when the sound plays
+  FX.ctx=()=>ctx;
+  FX.register=function(name,fn){ SOUNDS[name]=()=>fn(ctx,master); FX.SOUNDS=Object.keys(SOUNDS); };
   FX.play=function(name){ if(!FX.on||muted||!ctx||!SOUNDS[name]) return; if(ctx.state==='suspended') ctx.resume(); try{ SOUNDS[name](); }catch(e){ console.warn('fx',e); } };
   FX.isMuted=()=>muted;
 

@@ -61,18 +61,42 @@
   .modal li{margin:6px 0}
 
   /* cards */
-  .card{--w:56px;width:var(--w);height:calc(var(--w)*1.4);background:#fff;color:var(--ink);border-radius:calc(var(--w)*.12);
-    position:relative;flex:0 0 auto;box-shadow:0 2px 5px rgba(0,0,0,.35);transition:transform .12s}
+  .card{--w:56px;width:var(--w);height:calc(var(--w)*1.4);background:linear-gradient(160deg,#fffefa 0%,#f5f0e3 100%);color:var(--ink);border-radius:calc(var(--w)*.1);
+    position:relative;flex:0 0 auto;container-type:inline-size;transition:transform .15s;
+    box-shadow:0 1px 1px rgba(0,0,0,.22),0 calc(var(--w)*.05) calc(var(--w)*.13) rgba(0,0,0,.38),inset 0 0 0 1px rgba(0,0,0,.09)}
+  .card::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(135deg,rgba(255,255,255,.6) 0%,rgba(255,255,255,0) 38%,rgba(0,0,0,0) 70%,rgba(0,0,0,.05) 100%);z-index:2}
   .card.red{color:var(--red)}
-  .card .r{position:absolute;left:calc(var(--w)*.08);top:calc(var(--w)*.04);font-weight:800;font-size:calc(var(--w)*.32);line-height:1}
-  .card .s1{position:absolute;left:calc(var(--w)*.09);top:calc(var(--w)*.38);font-size:calc(var(--w)*.26);line-height:1}
-  .card .s{position:absolute;right:calc(var(--w)*.08);bottom:calc(var(--w)*.06);font-size:calc(var(--w)*.55);line-height:1}
+  .card .ix{position:absolute;left:calc(var(--w)*.05);top:calc(var(--w)*.05);width:calc(var(--w)*.26);display:flex;flex-direction:column;align-items:center;line-height:.92;z-index:1}
+  .card .ix b{font-family:Georgia,"Times New Roman",serif;font-weight:700;font-size:calc(var(--w)*.29);letter-spacing:-.06em}
+  .card .ix i{font-style:normal;font-size:calc(var(--w)*.22);margin-top:calc(var(--w)*.02)}
+  .card .ix2{left:auto;top:auto;right:calc(var(--w)*.05);bottom:calc(var(--w)*.05);transform:rotate(180deg)}
+  .card .mid{position:absolute;left:24%;right:24%;top:14%;bottom:14%}
+  .card .mid.num{left:25%;right:25%;top:19%;bottom:19%}
+  .card .mid.num .one{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:400;font-size:calc(var(--w)*.48);padding:calc(var(--w)*.12) 0 0 calc(var(--w)*.06)}
+  .card .pips{display:none;position:absolute;inset:0}
+  .card .pips i{position:absolute;font-style:normal;font-size:calc(var(--w)*.21);line-height:1;transform:translate(-50%,-50%)}
+  .card .pips i.dn{transform:translate(-50%,-50%) rotate(180deg)}
+  @container (min-width:72px){ .card .mid.num .one{display:none} .card .pips{display:block} .card .ix{transform:scale(.8);transform-origin:0 0} .card .ix2{transform:rotate(180deg) scale(.8);transform-origin:50% 50%} }
+  .card .mid.ace{left:15%;right:15%}
+  .card .mid.ace i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:calc(var(--w)*.62);text-shadow:0 1px 0 rgba(0,0,0,.12)}
+  .card .mid.face{left:19%;right:19%;top:9%;bottom:9%}
+  .card .court{display:block;width:100%;height:100%}
   .card.joker{background:linear-gradient(160deg,#fff 0%,#f3e6ff 100%);color:#6b2fb3}
-  .card.joker .jk{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:calc(var(--w)*.6)}
-  .card.joker .jt{position:absolute;left:0;right:0;bottom:calc(var(--w)*.06);text-align:center;font-size:calc(var(--w)*.16);font-weight:800;letter-spacing:1px}
-  .card.back{background:repeating-linear-gradient(45deg,#a3152a 0 6px,#c21d35 6px 12px);border:3px solid #fff}
+  .card.joker .mid.face{left:8%;right:8%;top:5%;bottom:5%}
+  .card.back{background:var(--cardback,#a3152a) center/100% 100% no-repeat;border:calc(var(--w)*.045) solid #fff}
   .card.empty{background:transparent;border:2px dashed rgba(255,255,255,.4);box-shadow:none}
-  .card.sel{transform:translateY(-14px);box-shadow:0 0 0 3px var(--gold),0 6px 12px rgba(0,0,0,.4)}
+  .card.sel{transform:translateY(-14px);box-shadow:0 0 0 3px var(--gold),0 10px 18px rgba(0,0,0,.45)}
+  /* the felt table, wooden rail, piles and the fanned tablet hand */
+  .table{background:var(--feltgrain) repeat,radial-gradient(ellipse at 50% 38%,#1c7d52 0%,#11603f 50%,#07381f 100%);background-attachment:local;
+    border:14px solid #5b3417;border-image:linear-gradient(135deg,#7a4a22,#4a2a10 30%,#8a5a2c 55%,#4d2c12 80%,#6d3f1b) 1;
+    box-shadow:inset 0 0 0 2px #c9a24a,inset 0 0 0 4px rgba(0,0,0,.35),inset 0 0 140px rgba(0,0,0,.55)}
+  .phone{background:var(--feltgrain) repeat,radial-gradient(ellipse at 50% 30%,#1c7d52 0%,#11603f 55%,#07381f 100%)}
+  .pile{position:relative}
+  .pile .under{position:absolute;left:0;top:0}
+  .pile .under .card{box-shadow:0 1px 2px rgba(0,0,0,.35)}
+  [data-act="tapStock"]>.card.back{box-shadow:1px 1px 0 #e9e4d6,2px 2px 0 #fff,3px 3px 0 #d8d1c0,4px 4px 0 #fff,5px 5px 0 #cfc7b4,6px 6px 0 #fff,7px 9px 16px rgba(0,0,0,.5)}
+  .tabhand .hand .card{margin:0 calc(var(--w)*-.05);transform-origin:50% 150%;rotate:calc(var(--fi,0)*1.7deg);translate:0 calc(var(--fi,0)*var(--fi,0)*.8px)}
+  .tabhand .hand{gap:0}
   .card.new::after{content:"NEW";position:absolute;top:-8px;right:-6px;background:var(--gold);color:#2a2000;font-size:10px;font-weight:800;padding:2px 4px;border-radius:6px}
   .meld{display:flex;padding:6px 8px 6px 6px;border-radius:12px;background:rgba(0,0,0,.18);position:relative;border:3px solid transparent}
   .meld .card{margin-left:calc(var(--w)*-.55)}
@@ -147,14 +171,16 @@
 <link rel="stylesheet" href="theme.css">
 <script src="art.js"></script>
 <script src="rooms.js?v=1"></script>
-<script src="fx.js?v=10"></script>
+<script src="fx.js?v=11"></script>
+<script src="cardsound.js?v=2"></script>
+<script src="cardart.js?v=2"></script>
 </head>
 <body>
 <div id="app"></div>
 <div id="toast"></div>
 
 <script type="module">
-import CFX from './cardfx.js?v=1';
+import CFX from './cardfx.js?v=3';
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyCky8WgwfPWjrq762Ul3JHNoiqTAPXzRxo",
   authDomain: "rummy-3c052.firebaseapp.com",
@@ -1074,15 +1100,22 @@ let FB=null, db=null, roomRef=null, unsub=null;
 let room=null, code=null, role=null;
 let sortMode=LS.get('rummySort','suit'), wasMyTurn=false, showRules=false, busy=false, buzzOn=LS.get('rummyBuzz',true);
 
-function cardHTML(c,{cls='',act='',extra=''}={}){
-  const a=(act?`data-act="${act}" data-c="${esc(c)}" `:'')+`data-cid="${esc(c)}"`;
+function cardHTML(c,{cls='',act='',extra='',nocid=false,style=''}={}){
+  const a=(act?`data-act="${act}" data-c="${esc(c)}" `:'')+(nocid?'':`data-cid="${esc(c)}"`)+(style&&!isCC(c)?` style="${style}"`:'');
   if(isCC(c)){
     const col=ccCol(c), v=ccVal(c), gl=CC_GLYPH[v]||v, wild=col==='K';
-    return `<div class="card cc ${wild?'wild':''} ${cls}" style="--cc:${CC_HEX[col]}" ${a} ${extra}><span class="ck">${gl}${wild?'':'<br>'+CC_SHAPE[col]}</span><span class="dia"></span><span class="cv">${gl}</span><span class="ck ck2">${gl}${wild?'':'<br>'+CC_SHAPE[col]}</span></div>`;
+    return `<div class="card cc ${wild?'wild':''} ${cls}" style="--cc:${CC_HEX[col]};${style}" ${a} ${extra}><span class="ck">${gl}${wild?'':'<br>'+CC_SHAPE[col]}</span><span class="dia"></span><span class="cv">${gl}</span><span class="ck ck2">${gl}${wild?'':'<br>'+CC_SHAPE[col]}</span></div>`;
   }
-  if(isJoker(c)) return `<div class="card joker ${cls}" ${a} ${extra}><span class="jk">★</span><span class="jt">JOKER</span></div>`;
+  if(isJoker(c)) return `<div class="card joker ${cls}" ${a} ${extra}><span class="mid face">${CardArt.jester}</span></div>`;
   const red=(suitOf(c)==='H'||suitOf(c)==='D')?' red':'';
-  return `<div class="card${red} ${cls}" ${a} ${extra}><span class="r">${rankOf(c)}</span><span class="s1">${SYM[suitOf(c)]}</span><span class="s">${SYM[suitOf(c)]}</span></div>`;
+  const rk=rankOf(c), su=suitOf(c), ix=`<b>${rk}</b><i>${SYM[su]}</i>`;
+  return `<div class="card${red} ${cls}" ${a} ${extra}><span class="ix">${ix}</span>${CardArt.middle(rk,su,!!red)}<span class="ix ix2">${ix}</span></div>`;
+}
+// the discard pile: the top card with the last couple underneath, each dropped at its own slight angle
+function pileHTML(cards){
+  const top=cards[cards.length-1]; if(!top) return emptyHTML();
+  const t=(c,m)=>CardArt.tilt(c,m).toFixed(1);
+  return `<div class="pile">${cards.slice(-3,-1).map(c=>`<div class="under" style="rotate:${t(c,10)}deg;translate:${t(c+'x',5)}px ${t(c+'y',4)}px">${cardHTML(c,{nocid:true})}</div>`).join('')}${cardHTML(top,{cls:'top',style:`rotate:${t(top,4)}deg`})}</div>`;
 }
 const backHTML=()=>`<div class="card back"></div>`;
 const emptyHTML=()=>`<div class="card empty"></div>`;
@@ -1276,7 +1309,7 @@ function renderTable(){
     const discardTap=drawPh||(playPh&&sel.length===1);
     const discardView=g.deep&&r.discard.length>1
       ? `<div class="fan">${r.discard.map((c,i)=>cardHTML(c,{extra:`data-act="tapDiscard" data-i="${i}"`})).join('')}</div>`
-      : (top?cardHTML(top):emptyHTML());
+      : pileHTML(r.discard);
     const layGlow=playPh&&!g.gin&&(sel.length>=3||(needOpen&&staged.length>0));
     let center;
     if(g.fish){
@@ -1285,14 +1318,14 @@ function renderTable(){
       const pick=playing&&r.phase!=='colour';
       center=`<div class="center" style="align-items:center">
         <button class="tap ${pick&&!sel.length?'glow':''}" data-act="tapStock" ${playing?'':'disabled'}>${r.stock.length?backHTML():emptyHTML()}<span>${playing&&r.phase==='drawn'?'<b>Pass</b>':'Deck · '+r.stock.length}</span></button>
-        <button class="tap ${pick&&sel.length===1?'glow':''}" data-act="tapDiscard" ${playing?'':'disabled'}>${top?cardHTML(top):emptyHTML()}<span>Discard</span>${r.ccCol?`<span class="ccbadge" style="background:${CC_HEX[r.ccCol]}">${CC_SHAPE[r.ccCol]} ${CC_NAME[r.ccCol]}</span>`:''}</button>
+        <button class="tap ${pick&&sel.length===1?'glow':''}" data-act="tapDiscard" ${playing?'':'disabled'}>${pileHTML(r.discard)}<span>Discard</span>${r.ccCol?`<span class="ccbadge" style="background:${CC_HEX[r.ccCol]}">${CC_SHAPE[r.ccCol]} ${CC_NAME[r.ccCol]}</span>`:''}</button>
         ${r.order.length>2?`<div class="dirbadge"><b>${r.dir>0?'↻':'↺'}</b>${r.dir>0?'Clockwise':'Anticlockwise'}</div>`:''}
         ${playing&&r.phase==='colour'?`<div><div style="text-align:center;font-weight:800;margin-bottom:8px">Choose a colour</div><div class="colours">${CC_COLS.map(x=>`<button data-act="colour" data-col="${x}" style="background:${CC_HEX[x]}">${CC_SHAPE[x]}</button>`).join('')}</div></div>`:''}
       </div>`;
     } else if(g.eights){
       center=`<div class="center">
         <button class="tap ${playing&&r.phase==='play'&&!sel.length?'glow':''}" data-act="tapStock" ${playing?'':'disabled'}>${r.stock.length?backHTML():emptyHTML()}<span>Deck · ${r.stock.length}</span></button>
-        <button class="tap ${playing&&r.phase==='play'&&sel.length===1?'glow':''}" data-act="tapDiscard" ${playing?'':'disabled'}>${top?cardHTML(top):emptyHTML()}<span>Discard</span>${r.suit?`<span class="suitbadge" style="color:${r.suit==='H'||r.suit==='D'?'var(--red)':'#111'}">${SYM[r.suit]}</span>`:''}</button>
+        <button class="tap ${playing&&r.phase==='play'&&sel.length===1?'glow':''}" data-act="tapDiscard" ${playing?'':'disabled'}>${pileHTML(r.discard)}<span>Discard</span>${r.suit?`<span class="suitbadge" style="color:${r.suit==='H'||r.suit==='D'?'var(--red)':'#111'}">${SYM[r.suit]}</span>`:''}</button>
         ${playing&&r.phase==='suit'?`<div><div style="text-align:center;font-weight:800;margin-bottom:8px">Choose a suit</div><div class="suits">${SUITS.map(x=>`<button data-act="suit" data-s="${x}" style="color:${x==='H'||x==='D'?'var(--red)':'#111'}">${SYM[x]}</button>`).join('')}</div></div>`:''}
       </div>`;
     }
@@ -1336,7 +1369,7 @@ function tabletHandHTML(r,lp){
   }
   return `<div class="tabhand ${myTurn?'mine':''}">
     <div class="th-top"><b>🖐 ${esc(nameOf(r,lp))}'s hand${myTurn?' – your turn':''}</b><span>${info}</span>${stagedHTML}</div>
-    <div class="hand ${shown.length>11?'many':''}">${shown.map(c=>cardHTML(c,{act:'lsel',cls:(sel.has(c)?'sel ':'')+(myTurn&&(c===r.took||c===r.mustUse)?'new':'')})).join('')}</div>
+    <div class="hand ${shown.length>11?'many':''}">${shown.map((c,i)=>cardHTML(c,{act:'lsel',cls:(sel.has(c)?'sel ':'')+(myTurn&&(c===r.took||c===r.mustUse)?'new':''),style:`--fi:${(i-(shown.length-1)/2).toFixed(1)}`})).join('')}</div>
     <div class="row">
       ${needOpen&&playing?`<button data-act="lstage" ${sel.size>=3?'':'disabled'}>Group</button>${staged.length?'<button class="alt" data-act="lunstage">Ungroup</button>':''}`:''}
       ${g.clash&&playing&&hand.length<=2&&r.opts.call==='on'?(r.called[lp]?'<button class="alt" disabled>📣 Shouted!</button>':'<button data-act="lcall">📣 Clash!</button>'):''}
