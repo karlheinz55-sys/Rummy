@@ -21,12 +21,21 @@
   const now=()=>performance.now();
 
   /* ---------------- audio ---------------- */
-  function unlock(){ if(ctx){ if(ctx.state==='suspended') ctx.resume(); return; }
+  // iPhone/iPad: WebAudio is silenced by the side/silent switch unless the page says it plays media ("playback"),
+  // and a tiny silent <audio> started on a tap does the same on older iOS. Also 'interrupted' (another app,
+  // the keep-awake video, a call) must be resumed, not only 'suspended'.
+  let iosKick=null;
+  function kickIOS(){ try{ if(navigator.audioSession&&navigator.audioSession.type!=='playback') navigator.audioSession.type='playback'; }catch{}
+    try{ if(!iosKick){ iosKick=new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='); iosKick.setAttribute('playsinline',''); iosKick.loop=false; }
+      const p=iosKick.play(); if(p&&p.catch) p.catch(()=>{}); }catch{} }
+  const wake=()=>{ if(ctx&&ctx.state!=='running'&&ctx.state!=='closed'){ try{ const p=ctx.resume(); if(p&&p.catch) p.catch(()=>{}); }catch{} } };
+  function unlock(){ if(!muted) kickIOS(); if(ctx){ wake(); return; }
     const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
     ctx=new AC(); master=ctx.createGain(); master.gain.value=.55; master.connect(ctx.destination);
     // a short compressor keeps stacked sounds from clipping
     const comp=ctx.createDynamicsCompressor(); master.disconnect(); master.connect(comp); comp.connect(ctx.destination); }
   ['pointerdown','touchstart','keydown','click'].forEach(e=>document.addEventListener(e,unlock,{capture:true,passive:true}));
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') wake(); });
   let noiseBuf=null;
   function noiseBuffer(){ if(noiseBuf) return noiseBuf; const n=ctx.sampleRate; noiseBuf=ctx.createBuffer(1,n,n); const d=noiseBuf.getChannelData(0); for(let i=0;i<n;i++) d[i]=Math.random()*2-1; return noiseBuf; }
   function env(g,t,a,d,v){ g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(v,t+a); g.gain.exponentialRampToValueAtTime(0.0001,t+a+d); }
@@ -130,7 +139,7 @@
   // extra sound packs (e.g. cardsound.js) add their own: fn(ctx, master) is called when the sound plays
   FX.ctx=()=>ctx;
   FX.register=function(name,fn){ SOUNDS[name]=()=>fn(ctx,master); FX.SOUNDS=Object.keys(SOUNDS); };
-  FX.play=function(name){ if(!FX.on||muted||!ctx||!SOUNDS[name]) return; if(ctx.state==='suspended') ctx.resume(); try{ SOUNDS[name](); }catch(e){ console.warn('fx',e); } };
+  FX.play=function(name){ if(!FX.on||muted||!ctx||!SOUNDS[name]) return; wake(); try{ SOUNDS[name](); }catch(e){ console.warn('fx',e); } };
   FX.isMuted=()=>muted;
 
   /* ---------------- battle music (synthesised loop: war drums, bass ostinato, brass stabs) ---------------- */
