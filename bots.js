@@ -4,7 +4,7 @@
 // follow exactly the same rules as people.
 // Bots are ordinary players with r.players[pid].bot = 'easy' | 'medium' | 'hard'.
 import * as IB from './island.js?v=2';
-import * as CQ from './conquest.js?v=3';
+import * as CQ from './conquest.js?v=4';
 import * as MJ from './mahjong.js?v=1';
 import * as PT from './property.js?v=2';
 import * as QZ from './quiz.js?v=2';
@@ -30,6 +30,7 @@ export function who(r){
     if(s.phase==='discard'){ return Object.keys(s.disc||{}).find(p=>isBot(r,p))||null; }
     if(s.phase==='main'&&s.offer&&!isBot(r,cur)){ return r.order.find(p=>p!==cur&&isBot(r,p)&&!(s.offer.no||[]).includes(p))||null; }
   }
+  if(r.game==='conquest'&&s.phase==='defend'){ const d=s.pend&&s.pend.d; return d&&(isBot(r,d)||CQ.defendDue(r))?d:null; }
   if(r.game==='property'){
     const debt=r.order.find(p=>isBot(r,p)&&!s.out?.[p]&&(s.cash||{})[p]<0); if(debt) return debt;
     if(s.trade){ return isBot(r,s.trade.to)?s.trade.to:null; }
@@ -46,7 +47,7 @@ export function delay(r,a){
   if(a.type==='ibMode') return 500;
   if(a.type==='ibDecline'||a.type==='ibAccept') return 1400;
   if(r.game==='tiles') return 1500;
-  if(r.game==='conquest') return a.type==='cqAttack'?700:a.type==='cqPlace'?600:a.type==='cqTrade'?900:700; // the tablet's animations add their own time
+  if(r.game==='conquest') return CQ.botDelay(r,a); // slow enough to follow (the tablet's animations add their own time)
   return 1000;
 }
 

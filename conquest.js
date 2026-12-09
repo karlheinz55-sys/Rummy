@@ -53,12 +53,13 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 export const colorOf=(r,p)=>COLORS[r.order.indexOf(p)]||'#999';
 const txtOf=(r,p)=>TXT[r.order.indexOf(p)]||'#fff';
 export const goalOf=r=>r.cqGoal==='quick'?'quick':'world';
+export const setupOf=r=>r.cqSetup==='quick'?'quick':'cards';
 export const QUICK=30;
 const START={2:40,3:35,4:30};
 
 export function N(r){ const s=r.s=r.s||{};
   s.own=s.own||[]; s.tr=s.tr||[]; s.hand=s.hand||{}; s.deck=s.deck||[]; s.used=s.used||[]; s.out=s.out||{};
-  if(s.from==null) s.from=-1; if(s.to==null) s.to=-1; s.trades=s.trades||0; s.left=s.left||0; s.amt=s.amt==null?1:s.amt;
+  if(s.from==null) s.from=-1; if(s.to==null) s.to=-1; s.trades=s.trades||0; s.sl=s.sl||{}; s.left=s.left||0; s.amt=s.amt==null?1:s.amt;
   r.order.forEach(p=>{ s.hand[p]=s.hand[p]||[]; });
   return s; }
 export const landsOf=(r,p)=>r.s.own.reduce((n,o)=>n+(o===p),0);
@@ -84,14 +85,25 @@ export function init(r){
   s.own=[]; s.tr=[];
   const lands=shuffle(T.map((_,i)=>i));
   lands.forEach((t,k)=>{ s.own[t]=r.order[(k+1)%n]; s.tr[t]=1; });
-  // spread each player's remaining starting troops, mostly on lands that face an enemy
-  r.order.forEach(p=>{ let left=START[n]-landsOf(r,p); const mine=T.map((_,i)=>i).filter(i=>s.own[i]===p);
-    while(left>0){ const front=mine.filter(i=>enemyAdj(s,i).length), pool=front.length&&Math.random()<.8?front:mine;
-      s.tr[pool[Math.floor(Math.random()*pool.length)]]++; left--; } });
   s.deck=shuffle(Array.from({length:NCARDS},(_,i)=>i)); s.used=[]; s.hand={}; s.out={}; s.trades=0; s.amt=1;
-  N(r); r.turn=0; startTurn(r,true);
-  addLog(r,`Lands dealt at random. Goal: ${goalOf(r)==='quick'?`hold ${QUICK} lands at the end of your turn`:'conquer the whole world'}.`);
+  N(r); r.turn=0;
+  const goal=`Goal: ${goalOf(r)==='quick'?`hold ${QUICK} lands at the end of your turn`:'conquer the whole world'}.`;
+  if(setupOf(r)==='quick'){
+    // spread each player's remaining starting troops, mostly on lands that face an enemy
+    r.order.forEach(p=>{ let left=START[n]-landsOf(r,p); const mine=T.map((_,i)=>i).filter(i=>s.own[i]===p);
+      while(left>0){ const front=mine.filter(i=>enemyAdj(s,i).length), pool=front.length&&Math.random()<.8?front:mine;
+        s.tr[pool[Math.floor(Math.random()*pool.length)]]++; left--; } });
+    ev(s,{k:'dl',L:lands,q:1}); startTurn(r,true); addLog(r,`Land cards dealt and troops spread out. ${goal}`); return; }
+  // classic setup: deal the land cards, then everyone places their starting troops, a few at a time, in turns
+  s.sl={}; r.order.forEach(p=>{ s.sl[p]=START[n]-landsOf(r,p); });
+  s.phase='setup'; s.st=Math.min(3,s.sl[r.order[0]]);
+  ev(s,{k:'dl',L:lands});
+  addLog(r,`🃏 The land cards are dealt. Now place your starting troops in turns, ${s.st} at a time. ${goal}`);
 }
+// next player who still has starting troops; when nobody has, the game begins
+function nextSetup(r){ const s=r.s, n=r.order.length;
+  for(let k=1;k<=n;k++){ const i=(r.turn+k)%n, p=r.order[i]; if((s.sl[p]||0)>0){ r.turn=i; s.st=Math.min(3,s.sl[p]); return; } }
+  addLog(r,'All starting troops are placed – the war begins!'); r.turn=0; startTurn(r,true); }
 function startTurn(r,first){
   const s=r.s;
   if(!first){ let k=0; do{ r.turn=(r.turn+1)%r.order.length; k++; }while(s.out[r.order[r.turn]]&&k<=r.order.length); }
@@ -107,18 +119,27 @@ function endTurn(r){
   startTurn(r);
 }
 function win(r,p,msg){ r.status='over'; r.winner=p; r.players[p].wins=(r.players[p].wins||0)+1; r.s.phase='over'; addLog(r,msg||`🏆 ${nameOf(r,p)} rules the world!`); }
-function phaseMsg(s){ return {reinforce:'Place your new troops first',attack:'You are attacking now',move:'Choose how many troops move in first',fortify:'Make your end-of-turn move'}[s.phase]||'Not now'; }
+function phaseMsg(s){ return {setup:'Place your starting troops first',defend:'Waiting for the defender to roll',reinforce:'Place your new troops first',attack:'You are attacking now',move:'Choose how many troops move in first',fortify:'Make your end-of-turn move'}[s.phase]||'Not now'; }
 const okT=t=>Number.isInteger(t)&&t>=0&&t<NT;
 
 /* ---------- moves ---------- */
 export function apply(r,pid,a){
   if(a.type==='cqGoal'){ if(r.status==='playing') throw new Error('Finish this game first'); r.cqGoal=a.goal==='quick'?'quick':'world'; return r; }
+  if(a.type==='cqSetup'){ if(r.status==='playing') throw new Error('Finish this game first'); r.cqSetup=a.v==='quick'?'quick':'cards'; return r; }
   if(r.status!=='playing') throw new Error('No game in progress');
   const s=N(r), cur=r.order[r.turn], me=nameOf(r,pid);
+  if(a.type==='cqDefend'){ // the defender rolls (anyone may roll for them – the tablet does after a while)
+    if(s.phase!=='defend'||!s.pend) throw new Error('Nobody is being attacked right now');
+    const {f,t,a:da,pn}=s.pend, nd=Math.max(1,Math.min(2,s.tr[t],Math.floor(+a.n||2)));
+    const dd=Array.from({length:nd},roll6).sort((x,y)=>y-x);
+    s.phase='attack'; s.pend=null; fight(r,cur,f,t,{first:[da,dd],pn}); return r; }
   if(pid!==cur) throw new Error(`It's ${nameOf(r,cur)}'s turn`);
   const need=ph=>{ if(s.phase!==ph) throw new Error(phaseMsg(s)); };
   const mine=t=>okT(t)&&s.own[t]===pid;
   switch(a.type){
+    case 'cqSetupAuto':{ need('setup'); const mine=T.map((_,i)=>i).filter(i=>s.own[i]===pid), add={};
+      for(let k=s.sl[pid];k>0;k--){ const front=mine.filter(i=>enemyAdj(s,i).length), pool=front.length&&Math.random()<.8?front:mine, t=pool[Math.floor(Math.random()*pool.length)]; s.tr[t]++; add[t]=(add[t]||0)+1; }
+      ev(s,{k:'sa',p:pid,A:Object.entries(add).map(([t,n])=>[+t,n])}); addLog(r,`${me} placed all ${s.sl[pid]} remaining starting troops.`); s.sl[pid]=0; nextSetup(r); return r; }
     case 'cqAmt': s.amt=[1,3,0].includes(a.n)?a.n:1; return r;
     case 'cqCancel': s.from=-1; s.to=-1; return r;
     case 'cqTrade':{
@@ -134,6 +155,11 @@ export function apply(r,pid,a){
       return r; }
     case 'cqPlace': case 'cqTap':{
       const t=a.t; if(!okT(t)) throw new Error('Tap a land');
+      if(s.phase==='setup'){
+        if(!mine(t)) throw new Error('Place troops on one of your own lands');
+        const n=Math.max(1,Math.min(s.st,a.type==='cqPlace'?Math.floor(+a.n||1):1));
+        s.tr[t]+=n; s.sl[pid]-=n; s.st-=n; ev(s,{k:'pl',p:pid,t,m:n});
+        if(!s.st||!s.sl[pid]) nextSetup(r); return r; }
       if(s.phase==='reinforce'){
         if(!mine(t)) throw new Error('Place troops on one of your own lands');
         if(s.hand[pid].length>=5) throw new Error(`${me} has ${s.hand[pid].length} cards – trade a set on your phone first`);
@@ -166,28 +192,13 @@ export function apply(r,pid,a){
       if(!mine(f)) throw new Error('Tap one of your lands to attack from');
       if(!okT(t)||s.own[t]===pid||!T[f].adj.includes(t)) throw new Error('Tap an enemy land next to it');
       if(s.tr[f]<2) throw new Error('You need at least 2 troops to attack');
-      const def=s.own[t], stop=Math.max(1,Math.floor(+a.stop||1)), start=[s.tr[f],s.tr[t]];
-      let lostA=0, lostD=0, rounds=0, used=0; const R=[];
-      do{ const na=Math.min(3,s.tr[f]-1), nd=Math.min(2,s.tr[t]);
-        const da=Array.from({length:na},roll6).sort((x,y)=>y-x), dd=Array.from({length:nd},roll6).sort((x,y)=>y-x);
-        let la=0, ld=0; for(let k=0;k<Math.min(na,nd);k++){ if(da[k]>dd[k]){ s.tr[t]--; lostD++; ld++; } else { s.tr[f]--; lostA++; la++; } }
-        R.push([da,dd,la,ld]);
-        s.dice={a:da,d:dd,f,t}; used=na; rounds++;
-      }while(a.blitz&&s.tr[t]>0&&s.tr[f]>Math.max(1,stop)&&rounds<200);
-      s.natk=(s.natk||0)+1;
-      const E=ev(s,{k:'at',p:pid,f,t,d:def,pre:start,R:R.length>40?[...R.slice(0,3),...R.slice(-37)]:R,cap:s.tr[t]>0?0:1});
-      const head=`⚔️ ${me} ${T[f].n} → ${T[t].n} (${nameOf(r,def)})`;
-      if(s.tr[t]>0){ addLog(r,a.blitz?`${head}: ${start[0]} vs ${start[1]}, lost ${lostA}, killed ${lostD}.`:`${head}: 🎲 ${s.dice.a.join(' ')} vs ${s.dice.d.join(' ')} – lost ${lostA}, killed ${lostD}.`);
-        if(s.tr[f]<2){ s.from=-1; s.to=-1; } return r; }
-      // captured
-      s.own[t]=pid; s.conq=true; addLog(r,`🚩 ${me} captured ${T[t].n} from ${nameOf(r,def)}!${a.blitz?` (lost ${lostA})`:''}`);
-      if(!landsOf(r,def)){ s.out[def]=true; E.out=1; const got=s.hand[def]||[]; s.hand[pid].push(...got); s.hand[def]=[];
-        addLog(r,`💀 ${nameOf(r,def)} is out of the game!${got.length?` ${me} takes their ${got.length} card${got.length>1?'s':''}.`:''}`);
-        if(r.order.every(p=>p===pid||s.out[p])){ s.tr[t]=s.tr[f]-1; s.tr[f]=1; win(r,pid); return r; } }
-      const min=Math.min(used,s.tr[f]-1), max=s.tr[f]-1;
-      if(max<=min){ s.tr[t]=max; s.tr[f]-=max; E.mv=max; afterMove(r,pid); }
-      else { s.tr[t]=0; s.mv={f,t,min}; s.phase='move'; }
-      return r; }
+      const def=s.own[t];
+      // a person defending rolls their own dice (on their phone) – except in a Blitz, which rolls for both
+      if(!a.blitz&&!(r.players[def]&&r.players[def].bot)){
+        const da=Array.from({length:Math.min(3,s.tr[f]-1)},roll6).sort((x,y)=>y-x), pn=(s.pnc||0)+1; s.pnc=pn;
+        s.pend={f,t,a:da,d:def,pn}; s.phase='defend'; ev(s,{k:'ar',p:pid,f,t,d:def,a:da,pn});
+        addLog(r,`🎲 ${me} attacks ${T[t].n} from ${T[f].n} with ${da.join(' ')} – ${nameOf(r,def)}, roll to defend!`); return r; }
+      fight(r,pid,f,t,{blitz:!!a.blitz,stop:Math.max(1,Math.floor(+a.stop||1))}); return r; }
     case 'cqMove':{
       need('move'); const {f,t,min}=s.mv, max=s.tr[f]-1, n=Math.max(min,Math.min(max,Math.floor(+a.n||0)));
       s.tr[f]-=n; s.tr[t]+=n; s.mv=null; s.phase='attack'; ev(s,{k:'mv',p:pid,f,t,m:n,pre:[s.tr[f]+n,s.tr[t]-n]}); afterMove(r,pid,f,t); return r; }
@@ -205,6 +216,29 @@ export function apply(r,pid,a){
   }
   throw new Error('Unknown move');
 }
+// one attack: a single roll, or a Blitz (rolls until the land falls or the attacker is down to `stop`)
+function fight(r,pid,f,t,o){
+      const s=r.s, def=s.own[t], me=nameOf(r,pid), blitz=!!o.blitz, stop=o.stop||1, start=[s.tr[f],s.tr[t]];
+      let lostA=0, lostD=0, rounds=0, used=0; const R=[];
+      do{ const da=rounds===0&&o.first?o.first[0]:Array.from({length:Math.min(3,s.tr[f]-1)},roll6).sort((x,y)=>y-x), dd=rounds===0&&o.first?o.first[1]:Array.from({length:Math.min(2,s.tr[t])},roll6).sort((x,y)=>y-x), na=da.length, nd=dd.length;
+        let la=0, ld=0; for(let k=0;k<Math.min(na,nd);k++){ if(da[k]>dd[k]){ s.tr[t]--; lostD++; ld++; } else { s.tr[f]--; lostA++; la++; } }
+        R.push([da,dd,la,ld]);
+        s.dice={a:da,d:dd,f,t}; used=na; rounds++;
+      }while(blitz&&s.tr[t]>0&&s.tr[f]>Math.max(1,stop)&&rounds<200);
+      s.natk=(s.natk||0)+1;
+      const E=ev(s,{k:'at',p:pid,f,t,d:def,pre:start,R:R.length>40?[...R.slice(0,3),...R.slice(-37)]:R,cap:s.tr[t]>0?0:1,pn:o.pn||0});
+      const head=`⚔️ ${me} ${T[f].n} → ${T[t].n} (${nameOf(r,def)})`;
+      if(s.tr[t]>0){ addLog(r,blitz?`${head}: ${start[0]} vs ${start[1]}, lost ${lostA}, killed ${lostD}.`:`${head}: 🎲 ${s.dice.a.join(' ')} vs ${s.dice.d.join(' ')} – lost ${lostA}, killed ${lostD}.`);
+        if(s.tr[f]<2){ s.from=-1; s.to=-1; } return; }
+      // captured
+      s.own[t]=pid; s.conq=true; addLog(r,`🚩 ${me} captured ${T[t].n} from ${nameOf(r,def)}!${blitz?` (lost ${lostA})`:''}`);
+      if(!landsOf(r,def)){ s.out[def]=true; E.out=1; const got=s.hand[def]||[]; s.hand[pid].push(...got); s.hand[def]=[];
+        addLog(r,`💀 ${nameOf(r,def)} is out of the game!${got.length?` ${me} takes their ${got.length} card${got.length>1?'s':''}.`:''}`);
+        if(r.order.every(p=>p===pid||s.out[p])){ s.tr[t]=s.tr[f]-1; s.tr[f]=1; win(r,pid); return; } }
+      const min=Math.min(used,s.tr[f]-1), max=s.tr[f]-1;
+      if(max<=min){ s.tr[t]=max; s.tr[f]-=max; E.mv=max; afterMove(r,pid); }
+      else { s.tr[t]=0; s.mv={f,t,min}; s.phase='move'; }
+      }
 function afterMove(r,pid,f,t){ const s=r.s;
   if(f!=null){ s.from=s.tr[t]>=2&&enemyAdj(s,t).length?t:s.tr[f]>=2&&enemyAdj(s,f).length?f:-1; } else s.from=-1;
   s.to=-1;
@@ -213,6 +247,8 @@ function afterMove(r,pid,f,t){ const s=r.s;
 /* ---------- tablet / phone text ---------- */
 export function hint(r){ const s=N(r), cur=r.order[r.turn];
   switch(s.phase){
+    case 'setup': return `Starting troops: tap your lands to place ${s.st} (${s.sl[cur]} still to place)`;
+    case 'defend': return `🛡️ ${nameOf(r,s.pend.d)} – roll your defence dice on your phone!`;
     case 'reinforce': return s.hand[cur].length>=5?`${s.hand[cur].length} cards – trade a set on your phone first`:s.left?`Tap your lands to place ${s.left} troop${s.left>1?'s':''}`:'Trade cards on your phone';
     case 'attack': return s.from<0?'Tap your land to attack from – or End attacks':s.to<0?'Now tap an enemy land next to it (gold)':'Tap 🎲 Attack or ⚡ Blitz';
     case 'move': return `Captured! Choose how many troops move into ${T[s.mv.t].n}`;
@@ -223,7 +259,19 @@ export function chip(r,p){ const s=N(r); if(r.status==='lobby'||!s.own.length) r
 export function lobby(r){ const g=goalOf(r);
   return `<div class="panel" style="text-align:center"><h2>🌍 How long a game?</h2><div class="row">
     <button class="${g==='world'?'':'ghost'}" data-act="cqGoal" data-g="world">Whole world<br><small>conquer all ${NT} lands</small></button>
-    <button class="${g==='quick'?'':'ghost'}" data-act="cqGoal" data-g="quick">Quick game<br><small>hold ${QUICK} lands at the end of your turn</small></button></div></div>`; }
+    <button class="${g==='quick'?'':'ghost'}" data-act="cqGoal" data-g="quick">Quick game<br><small>hold ${QUICK} lands at the end of your turn</small></button></div>
+    <h2 style="margin-top:14px">🃏 How to start?</h2><div class="row">
+    <button class="${setupOf(r)==='cards'?'':'ghost'}" data-act="cqSetup" data-v="cards">Deal land cards<br><small>then take turns placing your starting troops</small></button>
+    <button class="${setupOf(r)==='quick'?'':'ghost'}" data-act="cqSetup" data-v="quick">Quick setup<br><small>troops are spread out for you</small></button></div></div>`; }
+// how long a computer pauses before each step, so everyone can follow it
+export function botDelay(r,a){ if(!a) return 1000; const t=a.type, s=r.s||{};
+  if(s.phase==='setup') return 700;
+  return {cqTap:1300,cqAttack:1100,cqPlace:1000,cqTrade:1400,cqDefend:500,cqMove:1200,cqFort:1200,cqCancel:700,cqEndAttack:1200,cqEnd:1100}[t]||1000; }
+// a person who doesn't roll their defence within DEFEND_MS gets an automatic roll (so the game never stalls)
+const DEFEND_MS=20000, DEF={pn:-1,t:0};
+const nowMs=()=>typeof performance!=='undefined'?performance.now():Date.now();
+function defendLeft(r){ const s=r.s; if(s.phase!=='defend'||!s.pend) return null; if(DEF.pn!==s.pend.pn){ DEF.pn=s.pend.pn; DEF.t=nowMs(); } return Math.max(0,DEFEND_MS-(nowMs()-DEF.t)); }
+export function defendDue(r){ const l=defendLeft(r); return l!=null&&l<=0; }
 
 /* ---------- styles ---------- */
 if(typeof document!=='undefined'&&!document.getElementById('cqcss')){ const st=document.createElement('style'); st.id='cqcss'; st.textContent=`
@@ -286,6 +334,13 @@ if(typeof document!=='undefined'&&!document.getElementById('cqcss')){ const st=d
 @keyframes cqcard{from{transform:translateY(-30px) rotate(-30deg);opacity:0}}
 .cqbwrap.gone{opacity:0;transition:opacity .35s}
 @keyframes cqban{from{transform:translateY(-30px) scale(.7);opacity:0}}
+.cqdealw{transition:left .45s cubic-bezier(.3,.7,.4,1),top .45s cubic-bezier(.3,.7,.4,1)}
+.cqdeal{width:62px;height:84px;border-radius:7px;background:linear-gradient(#fffaf0,#efe2c0);border:3px solid var(--c);box-shadow:0 4px 12px rgba(0,0,0,.5);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:700 10px Georgia,serif;color:#3a2a10;text-align:center;padding:3px;box-sizing:border-box;transform:scale(1.3) rotate(-8deg);transition:transform .45s,opacity .45s}
+.cqdeal span{font-size:24px}.cqdealw.go .cqdeal{transform:scale(.35) rotate(0);opacity:.15}
+.cqwait{width:70px;text-align:center;font-size:30px;line-height:1;animation:cqp 1s infinite}.cqwait small{display:block;font-size:12px;color:#fff;margin-top:4px}
+.cqdef{border:3px solid var(--gold);text-align:center;animation:cqdef 1.2s ease-in-out infinite}
+@keyframes cqdef{50%{box-shadow:0 0 18px rgba(245,197,66,.7)}}
+.cqcap{font-size:16px}
 @media (prefers-reduced-motion:reduce){.cqwave,.cqship,.cqsmoke,.cqsvg .lane,.cqsvg .cqflow{animation:none}}
 `; document.head.appendChild(st); }
 
@@ -407,7 +462,7 @@ function buildBase(){
 const ui={n:null,key:'',sel:[],amt:null};
 function targets(r){ const s=r.s, cur=r.order[r.turn], out=new Set();
   if(r.status!=='playing') return out;
-  if(s.phase==='reinforce'&&s.left>0&&s.hand[cur].length<5) s.own.forEach((o,i)=>{ if(o===cur) out.add(i); });
+  if(s.phase==='reinforce'&&s.left>0&&s.hand[cur].length<5||s.phase==='setup') s.own.forEach((o,i)=>{ if(o===cur) out.add(i); });
   if(s.phase==='attack'){ if(s.from>=0&&s.to<0) enemyAdj(s,s.from).forEach(i=>out.add(i)); if(s.from<0) s.own.forEach((o,i)=>{ if(o===cur&&s.tr[i]>=2&&enemyAdj(s,i).length) out.add(i); }); }
   if(s.phase==='fortify'){ if(s.from>=0&&s.to<0) linked(s,s.from).forEach(i=>out.add(i)); if(s.from<0) s.own.forEach((o,i)=>{ if(o===cur&&s.tr[i]>=2&&linked(s,i).size) out.add(i); }); }
   return out; }
@@ -450,13 +505,24 @@ export function view(r,bs){
   let side='';
   const key=r.turn+'|'+s.phase+'|'+s.from+'|'+s.to; if(ui.key!==key){ ui.key=key; ui.n=null; }
   if(playing&&!(r.players[cur]&&r.players[cur].bot)) side+=controls(r,cur,true);
-  else if(playing) side+=`<div class="cqbox" style="text-align:center">🤖 <b>${esc(nameOf(r,cur))}</b> is playing…</div>`;
+  else if(playing) side+=`<div class="cqbox cqcap" style="text-align:center">🤖 <b>${esc(nameOf(r,cur))}</b> ${botCaption(r)}</div>`;
+  if(playing&&s.phase==='defend'&&r.players[cur]&&r.players[cur].bot) side=controls(r,cur,true)+side;
+  if(playing&&s.phase==='defend'){ const F=globalThis.FX; if(F&&F.rerender) F.rerender(1000); }
   side+=`<div class="cqbox"><table class="cqtbl"><tr class="muted"><td></td><td></td><td>🗺️</td><td>⚔️</td><td>🃏</td><td>+</td></tr>
     ${r.order.map((p,i)=>`<tr class="${playing&&i===r.turn?'cur':''} ${s.out[p]?'out':''}"><td><span class="dot" style="display:inline-block;background:${colorOf(r,p)}"></span></td><td>${esc(nameOf(r,p))}</td><td>${landsOf(r,p)}</td><td>${troopsOf(r,p)}</td><td>${s.hand[p].length}</td><td>${s.out[p]?'':income(r,p).total}</td></tr>`).join('')}</table>
     <div class="muted" style="margin-top:4px">Next trade: <b>${tradeValue(s.trades)}</b> · ${goalOf(r)==='quick'?`Goal: ${QUICK} lands`:'Goal: the world'}</div></div>`;
   if(typeof document!=='undefined') queueMicrotask(mountBase);
   return `<div class="cqstage"><div class="cqmap ${wide?'wide':''}" style="width:${W}px;height:${H}px"><div class="cqbase"></div><svg class="cqsvg" viewBox="0 0 ${MAP.W} ${MAP.H}" width="${W}" height="${H}">${g}</svg>${wide?`<div class="cqpanel">${side}</div>`:''}</div>${wide?'':`<div class="cqside">${side}</div>`}</div>`;
 }
+function botCaption(r){ const s=r.s;
+  switch(s.phase){
+    case 'setup': return `is placing starting troops (${s.sl[r.order[r.turn]]} left)`;
+    case 'reinforce': return s.left?`is placing ${s.left} new troops`:'is trading cards';
+    case 'attack': return s.from>=0&&s.to>=0?`attacks <b>${esc(T[s.to].n)}</b> from ${esc(T[s.from].n)}`:s.from>=0?`is looking for a target from ${esc(T[s.from].n)}`:'is choosing where to attack…';
+    case 'defend': return 'waits for the defender';
+    case 'move': return `moves troops into ${esc(T[s.mv.t].n)}`;
+    case 'fortify': return s.from>=0?`moves troops from ${esc(T[s.from].n)}${s.to>=0?` to ${esc(T[s.to].n)}`:''}`:'is making the end-of-turn move';
+  } return 'is playing…'; }
 function mountBase(){ const slot=document.querySelector('.cqbase'); if(!slot) return; if(!BASE) BASE=buildBase(); if(BASE.parentNode!==slot) slot.appendChild(BASE); }
 
 /* ---------- tablet animations (dice battles, marching troops, banners) + sounds ---------- */
@@ -467,22 +533,26 @@ const AN={q:[],cur:null,seen:null,room:null,turn:null,hold:{},r:null,busy:()=>!!
 const FXg=()=>globalThis.FX;
 const sfx=n=>{ const F=FXg(); if(F&&F.play) F.play(n); };
 const redraw=()=>{ const F=FXg(); if(F&&F.rerender) F.rerender(0); };
+let rdT=null; const redrawSoon=()=>{ if(!rdT) rdT=setTimeout(()=>{ rdT=null; redraw(); },450); };
 const wait=ms=>new Promise(res=>setTimeout(res,ms*(AN.q.length>2?.45:AN.q.length>0?.75:1)));
 function animWatch(r){
   if(typeof document==='undefined') return;
   const F=FXg(); if(F&&!AN.reg){ AN.reg=1; if(F.addBusy) F.addBusy(AN.busy); if(F.dice){ F.dice('cqa','-',[1]); F.dice('cqd','-',[1]); } }
   AN.r=r; const s=r.s, e=s.ev, n=e?e.n:0;
-  if(AN.room!==r.created||AN.seen==null||n<AN.seen){ AN.room=r.created; AN.seen=n; AN.q=[]; AN.hold={}; AN.turn=r.turn; requestAnimationFrame(sync); return; }
+  if(AN.room!==r.created||AN.seen==null||n<AN.seen){ AN.room=r.created; AN.q=[]; AN.hold={}; AN.turn=r.turn;
+    if(e&&e.k==='dl'){ AN.seen=n; push(JSON.parse(JSON.stringify(e))); } else AN.seen=n; requestAnimationFrame(sync); return; }
   if(n>AN.seen){ AN.seen=n; push(JSON.parse(JSON.stringify(e))); }
   if(r.status==='playing'&&r.turn!==AN.turn){ AN.turn=r.turn; push({k:'turn',p:r.order[r.turn]}); }
   if(r.status==='over'&&AN.over!==r.created+':'+n){ AN.over=r.created+':'+n; push({k:'win',p:r.winner}); }
   requestAnimationFrame(sync);
 }
-function lands(e){ return e.k==='pl'?[e.t]:e.k==='at'||e.k==='mv'||e.k==='ft'?[e.f,e.t]:[]; }
+function lands(e){ return e.k==='dl'?e.L:e.k==='sa'?e.A.map(x=>x[0]):e.k==='pl'?[e.t]:e.k==='at'||e.k==='mv'||e.k==='ft'?[e.f,e.t]:[]; }
 function push(e){
   // freeze the lands this move touches at their state before it
   const pre={};
   if(e.k==='pl') pre[e.t]={o:e.p,tr:AN.r.s.tr[e.t]-e.m};
+  if(e.k==='dl') e.L.forEach(i=>{ pre[i]={o:null,tr:null}; });
+  if(e.k==='sa') e.A.forEach(([i,n])=>{ pre[i]={o:e.p,tr:AN.r.s.tr[i]-n}; });
   if(e.k==='at'){ pre[e.f]={o:e.p,tr:e.pre[0]}; pre[e.t]={o:e.d,tr:e.pre[1]}; }
   if(e.k==='mv'||e.k==='ft'){ pre[e.f]={o:e.p,tr:e.pre[0]}; pre[e.t]={o:e.p,tr:e.pre[1]}; }
   for(const i in pre) if(!AN.hold[i]) AN.hold[i]=pre[i];
@@ -534,30 +604,51 @@ async function march(path,n,p,hop=520){
     await tween(hop,k=>{ const e=ease(k); put(A.x+(B.x-A.x)*e,A.y+(B.y-A.y)*e,k); }); sfx('step'); }
   g.remove(); const t=path[path.length-1]; setTr(t,AN.hold[t].tr+n); ring(t,col);
 }
-function diceTray(e,i,first){ const A=T[e.f], B=T[e.t], x=Math.max(VB[0]+5.5,Math.min(VB[0]+VB[2]-5.5,(A.x+B.x)/2)), y=Math.min(A.y,B.y)-1.4, R=e.R[i];
+function diceTray(e,i,first){ const A=T[e.f], B=T[e.t], x=Math.max(VB[0]+5.5,Math.min(VB[0]+VB[2]-5.5,(A.x+B.x)/2)), y=Math.min(A.y,B.y)-1.4, R=e.R?e.R[i]:null;
   const F=FXg(), sz=Math.round(Math.max(28,Math.min(42,(document.querySelector('.cqsvg')?.getBoundingClientRect().width||900)/32)));
-  const dice=(v,c,id)=>F&&F.dice?F.dice('cq'+id,e.n+'_'+i,v,sz,{color:c}):v.map(d=>flatDie(d,c!=='#fff')).join('');
-  const el=addH(`<div class="cqtray"><div class="cqts a">${dice(R[0],'#ffb3b3','a')}</div><div class="cqvs">⚔️</div><div class="cqts d">${dice(R[1],'#ffffff','d')}</div></div>`,x,Math.max(VB[1]+3,y),'cqtraywrap');
+  const dice=(v,c,id,key)=>F&&F.dice?F.dice('cq'+id,key,v,sz,{color:c}):v.map(d=>flatDie(d,c!=='#fff')).join('');
+  // a defended roll: the attacker's dice were already rolled (same key = no new tumble), only the defender's tumble now
+  const ak=i===0&&e.pn?'p'+e.pn:e.n+'_'+i;
+  const def=R?dice(R[1],'#ffffff','d',e.n+'_'+i):`<div class="cqwait">🛡️<small>${esc(nameOf(AN.r,e.d))}<br>rolls…</small></div>`;
+  const el=addH(`<div class="cqtray"><div class="cqts a">${dice(R?R[0]:e.a,'#ffb3b3','a',ak)}</div><div class="cqvs">⚔️</div><div class="cqts d">${def}</div></div>`,x,Math.max(VB[1]+3,y),'cqtraywrap');
   return el; }
+function cardFly(i,col){ const t=T[i], el=addH(`<div class="cqdeal" style="--c:${col}"><b>${esc(t.n)}</b><span>${SYM[cardSym(i)].i}</span></div>`,VB[2]/2,VB[3]/2,'cqdealw');
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{ el.style.left=(t.x/VB[2]*100)+'%'; el.style.top=(t.y/VB[3]*100)+'%'; el.classList.add('go'); }));
+  return wait(520).then(()=>{ el.remove(); }); }
+function clearTray(){ if(AN.tray){ AN.tray.remove(); AN.tray=null; } if(AN.arrow){ AN.arrow.remove(); AN.arrow=null; } }
+function drawArrow(A,B,col,animate){ const d=add(`<path d="${arrowPath(A,B)}" stroke="${col}" stroke-width=".42" fill="none" stroke-linecap="round" stroke-dasharray="40" stroke-dashoffset="${animate?40:0}" marker-end="url(#cqarr2)"/><defs><marker id="cqarr2" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="2.4" markerHeight="2.4" orient="auto"><path d="M0 0L10 5L0 10Z" fill="${col}" stroke="#fff" stroke-width="1"/></marker></defs>`), p=d.firstChild;
+  return animate?tween(380,k=>p.setAttribute('stroke-dashoffset',40-40*ease(k)*.999)).then(()=>d):Promise.resolve(d); }
 const PLAY={
+  async dl(e){ const r=AN.r; sfx('shuffle');
+    const bn=banner(`<div style="font-size:1.15em">🃏 Dealing the land cards…</div><div style="font-size:.75em">${r.order.map(p=>`<span style="color:${colP(p)}">■</span> ${esc(nameOf(r,p))}`).join(' &nbsp; ')}</div>`,'#d9b56a',e.q?1600:2600);
+    await wait(500);
+    for(let k=0;k<e.L.length;k++){ const i=e.L[k], o=r.s.own[i];
+      cardFly(i,o?colP(o):'#888').then(()=>{ delete AN.hold[i]; redrawSoon(); });
+      if(k%3===0) sfx('card'); await wait(e.q?70:115); }
+    await wait(700); await bn; },
+  async sa(e){ for(const [i,n] of e.A){ setTr(i,AN.hold[i].tr+n); floatText(i,'+'+n,'#fff'); sfx('place'); await wait(170); } await wait(300); },
+  async ar(e){ clearTray(); const A=T[e.f], B=T[e.t];
+    AN.arrow=await drawArrow(A,B,colP(e.p),true); sfx('march');
+    AN.tray=diceTray(e,0); await wait(1250); },
   async pl(e){ await wait(120); setTr(e.t,AN.hold[e.t].tr+e.m); sfx('place'); floatText(e.t,'+'+e.m,'#fff'); await ring(e.t,colP(e.p)); },
   async tr(e){ sfx('card'); const cards=e.c.map(c=>`<span class="cqbc">${SYM[cardSym(c)].i}</span>`).join('');
     await banner(`${cards}<div><b>${esc(nameOf(AN.r,e.p))}</b> traded cards for <b>+${e.val}</b> troops</div>`,colP(e.p),1500); },
   async turn(e){ if(AN.r.status!=='playing') return; const s=AN.r.s; sfx('turn');
+    if(s.phase==='setup'){ if(AN.r.players[e.p]&&AN.r.players[e.p].bot) return; await banner(`<div><b>${esc(nameOf(AN.r,e.p))}</b>: place ${s.st} starting troop${s.st>1?'s':''}</div>`,colP(e.p),800); return; }
     await banner(`<div style="font-size:1.25em"><b>${esc(nameOf(AN.r,e.p))}</b>'s turn</div>${s.left&&s.phase==='reinforce'?`<div>+${s.left} new troops</div>`:''}`,colP(e.p),1100); },
   async win(e){ sfx('win'); const g=add(''); const cols=AN.r.order.map(p=>colP(p));
     for(let b=0;b<6;b++){ const x=VB[0]+VB[2]*(.15+.7*Math.random()), y=VB[1]+VB[3]*(.2+.4*Math.random()); sparks(x,y,cols[b%cols.length]); sfx(b%2?'boom':'bell'); await wait(380); }
     g.remove(); },
   async at(e){
-    const A=T[e.f], B=T[e.t], col=colP(e.p), d=add(`<path d="${arrowPath(A,B)}" stroke="${col}" stroke-width=".42" fill="none" stroke-linecap="round" stroke-dasharray="40" stroke-dashoffset="40" marker-end="url(#cqarr2)"/><defs><marker id="cqarr2" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="2.4" markerHeight="2.4" orient="auto"><path d="M0 0L10 5L0 10Z" fill="${col}" stroke="#fff" stroke-width="1"/></marker></defs>`), p=d.firstChild;
-    await tween(380,k=>p.setAttribute('stroke-dashoffset',40-40*ease(k)*.999));
+    const A=T[e.f], B=T[e.t], col=colP(e.p), wasPending=!!(e.pn&&AN.tray); clearTray();
+    const d=await drawArrow(A,B,col,!wasPending);
     const R=e.R, many=R.length>2, dur=k=>k===0||k===R.length-1;
     let fa=e.pre[0], ta=e.pre[1];
     for(let i=0;i<R.length;i++){
       const [, ,la,ld]=R[i];
-      if(dur(i)||!many){ const tray=diceTray(e,i); await wait(1180); 
+      if(dur(i)||!many){ const tray=diceTray(e,i); await wait(1250); 
         tray.querySelector('.cqtray').classList.add('done'); }
-      else await wait(Math.max(120,420-i*40));
+      else await wait(Math.max(300,650-i*40));
       fa-=la; ta-=ld; setTr(e.f,fa); setTr(e.t,ta);
       const bx=(A.x*.35+B.x*.65), by=(A.y*.35+B.y*.65);
       sparks(bx,by); sfx(ld>=2?'boom':'battle');
@@ -584,6 +675,13 @@ const PLAY={
 // the buttons for the current step – shown on the tablet and the current player's phone
 function controls(r,p,tablet){
   const s=r.s, box=tablet?'cqbox':'cqsec';
+  if(s.phase==='setup') return `<div class="${box}" style="text-align:center"><h3>Starting troops</h3><div>Tap your lands${tablet?'':' on the tablet'} to place <b style="font-size:22px;color:var(--gold)">${s.st}</b></div>
+      <div class="muted" style="margin:4px 0">${s.sl[p]} still to place in total</div><button class="ghost" data-act="cqSetupAuto">Place all my remaining troops for me</button></div>`;
+  if(s.phase==='defend'){ const d=s.pend.d, left=tablet?defendLeft(r):null;
+    return `<div class="${box}" style="text-align:center;border:2px solid var(--gold)"><h3>🛡️ ${esc(nameOf(r,d))} is defending ${esc(T[s.pend.t].n)}</h3>
+      <div class="cqdice">${s.pend.a.map(v=>flatDie(v,1)).join('')}<b style="margin:0 4px">vs</b><span style="font-size:26px">❔</span></div>
+      <div class="muted" style="margin:6px 0">${esc(nameOf(r,d))} rolls on their phone${left!=null?` – automatic roll in <b>${Math.ceil(left/1000)}</b> s`:''}</div>
+      ${tablet?`<button class="ghost" data-act="cqDefRoll">🎲 Roll for ${esc(nameOf(r,d))}</button>`:''}</div>`; }
   if(s.phase==='reinforce'){ const amt=ui.amt??s.amt;
     if(s.hand[p].length>=5) return `<div class="${box}" style="text-align:center;border:2px solid var(--gold)"><b>${s.hand[p].length} cards – trade a set first</b><br><span class="muted">${tablet?`${esc(nameOf(r,p))}: pick 3 cards on your phone and tap Trade.`:'Pick 3 cards below and tap Trade.'}</span>${s.left?`<div class="muted">Then place ${s.left} troops.</div>`:''}</div>`;
     if(!s.left) return `<div class="${box}" style="text-align:center"><b>Trade a set of cards</b><br><span class="muted">You have ${s.hand[p].length} cards – trade on ${tablet?'the phone':'this phone'} below.</span></div>`;
@@ -620,7 +718,15 @@ export function phone(r,pid,myTurn){
   else if(playing) small='Plan your next move…';
   const inc=income(r,pid);
   c+=`<div class="cqsec" style="text-align:center"><b>${landsOf(r,pid)}</b> lands · <b>${troopsOf(r,pid)}</b> troops · next turn <b>+${s.out[pid]?0:inc.total}</b>${inc.regs.length?`<div class="muted">Holding: ${inc.regs.map(g=>REGIONS[g].n).join(', ')}</div>`:''}</div>`;
-  if(playing&&myTurn&&!s.out[pid]) c+=controls(r,pid,false);
+  if(playing&&s.phase==='defend'&&s.pend&&s.pend.d===pid){ const {f,t,a:da,pn}=s.pend, max=Math.min(2,s.tr[t]);
+    small=`🛡️ ${nameOf(r,r.order[r.turn])} attacks ${T[t].n}! Roll to defend`;
+    if(ui.vib!==pn){ ui.vib=pn; try{ navigator.vibrate&&navigator.vibrate([200,100,200,100,300]); }catch{} }
+    c+=`<div class="cqsec cqdef"><h3>🛡️ Defend ${esc(T[t].n)}!</h3><div class="muted">${esc(nameOf(r,r.order[r.turn]))} attacks from ${esc(T[f].n)} (${s.tr[f]} troops) – you have ${s.tr[t]} there.</div>
+      <div class="cqdice" style="margin:8px 0">${da.map(v=>flatDie(v,1)).join('')}</div>
+      <div class="muted" style="margin-bottom:8px">Your highest die must beat theirs – ties go to you. 2 dice = more chances, but you can lose 2 troops.</div>
+      <div class="cqrow">${max>=2?`<button class="big" data-act="cqDef" data-n="2" style="background:#fff;color:#222">🎲🎲 Roll 2</button>`:''}<button class="big ${max>=2?'ghost':''}" data-act="cqDef" data-n="1">🎲 Roll 1</button></div></div>`; }
+  else if(playing&&s.phase==='defend'&&myTurn) c+=`<div class="cqsec" style="text-align:center">🛡️ Waiting for <b>${esc(nameOf(r,s.pend.d))}</b> to roll their defence…<div class="cqdice" style="margin-top:6px">${s.pend.a.map(v=>flatDie(v,1)).join('')}</div></div>`;
+  else if(playing&&myTurn&&!s.out[pid]) c+=controls(r,pid,false);
   const canTrade=playing&&myTurn&&s.phase==='reinforce', ok=validSet(ui.sel);
   c+=`<div class="cqsec"><h3>🃏 Your cards (${h.length})${h.length>=5&&canTrade?' – you must trade!':''}</h3>
     ${h.length?`<div class="cqcards">${h.map(x=>`<button class="cqcard ${ui.sel.includes(x)?'sel':''} ${x<NT&&s.own[x]===pid?'mine':''}" data-act="cqCard" data-c="${x}"><span>${SYM[cardSym(x)].i}</span>${esc(cardName(x))}</button>`).join('')}</div>`
@@ -635,6 +741,10 @@ export function click(el,{act,render,room}){
   const a=el.dataset.act, n=+el.dataset.n;
   switch(a){
     case 'cqGoal': act({type:'cqGoal',goal:el.dataset.g}); return true;
+    case 'cqSetup': act({type:'cqSetup',v:el.dataset.v}); return true;
+    case 'cqSetupAuto': act({type:'cqSetupAuto'},true); return true;
+    case 'cqDef': act({type:'cqDefend',n}); return true;
+    case 'cqDefRoll': act({type:'cqDefend',n:2}); return true;
     case 'cqT': if(room.status==='playing') act({type:'cqTap',t:+el.dataset.t},true); return true;
     case 'cqAmt': ui.amt=n; act({type:'cqAmt',n},true).then(()=>{ ui.amt=null; }); render(); return true;
     case 'cqRoll': act({type:'cqAttack'},true); return true;
@@ -656,22 +766,41 @@ export function click(el,{act,render,room}){
 // stacks troops, breaks enemy continents, hunts weak players and moves idle troops to the front.
 export function botMove(r,p,level){
   const s=N(r);
+  if(s.phase==='defend') return {type:'cqDefend',n:2};
+  if(s.phase==='setup') return {type:'cqPlace',t:placeTarget(r,p,level),n:s.st};
   if(s.phase==='reinforce'){
     const h=s.hand[p];
     if(h.length>=5||(level!=='easy'&&h.length>=3&&findSet(h))){ const set=level==='easy'?findSet(h):bestSet(r,p); if(set) return {type:'cqTrade',cards:set}; }
     if(!s.left) return null;
-    const t=placeTarget(r,p,level), n=level==='easy'?Math.max(1,Math.ceil(s.left/2)):(s.left>4?Math.ceil(s.left*.7):s.left);
+    // a few troops at a time, so people can follow where they go
+    const t=placeTarget(r,p,level), n=Math.min(s.left,level==='easy'?2:3);
     return {type:'cqPlace',t,n}; }
-  if(s.phase==='attack'){ const atk=pickAttack(r,p,level); return atk||{type:'cqEndAttack'}; }
+  if(s.phase==='attack'){
+    // step by step: pick the land to attack from, then the target (the tablet shows the arrow), then roll
+    if(s.from>=0&&s.to>=0){ const a=s.tr[s.from]-1, d=s.tr[s.to], need=level==='hard'?d:level==='easy'?d:d+1;
+      if(a>=2&&(a>=need||(d===1&&level==='hard'))) return {type:'cqAttack',blitz:bothBots(r,s.to),stop:1};
+      return {type:'cqCancel'}; }
+    const atk=pickAttack(r,p,level);
+    if(s.from>=0&&(!atk||atk.from!==s.from)){ const t=enemyAdj(s,s.from).sort((x,y)=>s.tr[x]-s.tr[y])[0];
+      return t!=null&&s.tr[s.from]-1>=Math.max(1,s.tr[t])?{type:'cqTap',t}:{type:'cqCancel'}; }
+    if(!atk) return {type:'cqEndAttack'};
+    if(s.from!==atk.from) return {type:'cqTap',t:atk.from};
+    return {type:'cqTap',t:atk.to}; }
   if(s.phase==='move'){ const {f,t,min}=s.mv, max=s.tr[f]-1;
     if(level==='easy') return {type:'cqMove',n:max};
     const fe=threat(s,f), te=threat(s,t);
     const n=!fe?max:!te?min:Math.max(min,Math.min(max,Math.round(max*(te.sum+1)/(te.sum+fe.sum+2))));
     return {type:'cqMove',n}; }
-  if(s.phase==='fortify'){ if(level==='easy') return {type:'cqEnd'}; return fortifyMove(r,p,level)||{type:'cqEnd'}; }
+  if(s.phase==='fortify'){ if(level==='easy') return {type:'cqEnd'}; const m=fortifyMove(r,p,level); if(!m) return {type:'cqEnd'};
+    if(s.from!==m.from) return {type:'cqTap',t:m.from}; if(s.to!==m.to) return {type:'cqTap',t:m.to}; return m; }
   return null;
 }
+// computers fight each other with a Blitz; against a person they roll one round at a time so the person can defend
+const bothBots=(r,t)=>{ const d=r.s.own[t]; return !!(r.players[d]&&r.players[d].bot); };
 export function botFallback(r,p){ const s=N(r);
+  if(s.phase==='defend') return {type:'cqDefend',n:1};
+  if(s.phase==='setup') return {type:'cqSetupAuto'};
+  if(s.phase==='attack'&&s.from>=0) return {type:'cqCancel'};
   if(s.phase==='reinforce'){ const set=findSet(s.hand[p]); if(s.hand[p].length>=5&&set) return {type:'cqTrade',cards:set};
     const t=s.own.findIndex(o=>o===p); return s.left&&t>=0?{type:'cqPlace',t,n:s.left}:null; }
   if(s.phase==='attack') return {type:'cqEndAttack'};
@@ -724,10 +853,10 @@ function fortifyMove(r,p,level){ const s=r.s, mine=mineL(s,p);
   return null; }
 
 export const RULES=[
-  'The board is a <b>real world map</b>: <b>6 continents</b> and <b>45 lands</b> (groups of real countries). At the start every land is dealt out at random and everyone\'s troops are spread over their lands. The <b>tablet</b> is the map; your <b>phone</b> holds your cards and buttons.',
+  'The board is a <b>real world map</b>: <b>6 continents</b> and <b>45 lands</b> (groups of real countries). At the start the <b>land cards are dealt</b> out like a deck, so every land gets an owner. Then everyone takes turns placing their starting troops on their own lands, 3 at a time (or tap “Place all my remaining troops for me”). Choose <b>Quick setup</b> in the lobby to have the troops spread out for you. The <b>tablet</b> is the map; your <b>phone</b> holds your cards and buttons.',
   '<b>1. Place troops.</b> At the start of your turn you get troops: your lands ÷ 3 (at least 3), plus a bonus for every whole continent you hold (shown on the map, e.g. <b>Asia +7</b>). Tap your lands on the tablet to place them – choose 1, 3 or All per tap.',
   '<b>2. Attack</b> (as often as you like). Tap your land (2+ troops), then a gold enemy land next to it – dashed lines across the sea count as neighbours, and Alaska and the Far East join across the edge of the map. Tap <b>🎲 Attack</b>.',
-  '<b>Dice:</b> you roll up to 3 dice (one less than your troops there), the defender rolls up to 2. Highest die against highest, second against second: the higher die wins, <b>ties go to the defender</b>. Each loss removes one troop. <b>⚡ Blitz</b> keeps rolling until you win the land or have 1 troop left.',
+  '<b>Dice:</b> you roll up to 3 dice (one less than your troops there). The <b>defender rolls their own dice on their phone</b> – 1 or 2 (2 only with 2+ troops there); if they don\'t roll within 20 seconds the tablet rolls 2 for them. Computers defend straight away. Highest die against highest, second against second: the higher die wins, <b>ties go to the defender</b>. Each loss removes one troop. <b>⚡ Blitz</b> keeps rolling until you win the land or have 1 troop left.',
   'Win the land and you move troops in (at least as many as dice you rolled). You can keep attacking from there.',
   '<b>3. End-of-turn move</b> (optional): move troops once from one of your lands to another that\'s joined to it through your own lands. Then the next player goes.',
   '<b>Cards:</b> capture at least one land in your turn and you get a card (⚔️ Soldier, 🐎 Rider, 🏰 Tower or ⭐ Wild). At the start of your turn you can trade 3 – all the same, one of each, or any two plus a wild – for troops: 4, 6, 8, 10, 12, 15, then 5 more each time. If a card shows a land you own you get +2 troops there. With 5 or more cards you must trade.',
