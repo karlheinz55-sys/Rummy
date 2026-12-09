@@ -144,14 +144,14 @@
   .c3ov{position:absolute;z-index:2;pointer-events:none}.c3ov button{pointer-events:auto}
   .c3ov.tl{left:10px;top:6px}.c3ov.bl{left:10px;bottom:6px}.c3ov.br{right:10px;bottom:8px}
   .c3ov .capt{background:rgba(0,0,0,.28);border-radius:12px;padding:2px 8px}.c3ov .capt:empty,.c3ov .capt:has(span:empty){display:none}
-  .c3ov.br .cbtns{flex-direction:column;align-items:stretch}.c3ov.br button{padding:7px 12px;font-size:14px;background:rgba(20,15,45,.7)}
+  .c3ov.tr{right:8px;top:8px}.c3ov.tr .cbtns{flex-direction:column;align-items:stretch;gap:6px}.c3ov.tr button{padding:6px 8px;min-width:46px;font-size:18px;background:rgba(20,15,45,.72)}
   .cbtns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.cbtns button{padding:8px 14px}
 </style>
 <link rel="stylesheet" href="theme.css">
 <script src="art.js"></script>
 <script src="rooms.js?v=1"></script>
 <script src="mjtiles.js?v=1"></script>
-<script src="fx.js?v=4"></script>
+<script src="fx.js?v=5"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -688,7 +688,7 @@ const RULES={
     'Highest total after all boxes are filled wins.'],
   chess:['White goes first (shown as the first player). Players take turns moving one piece.',
     'On the tablet, tap one of your pieces – dots show where it can go – then tap a dot. Tap the piece again to change your mind.',
-    '<b>3D battle board:</b> the pieces walk to their square and fight when they capture. Tap <b>🔄 Turn board</b> to look from the other side, or <b>▦ 2D board</b> for the flat board (best on slow tablets).',
+    '<b>3D battle board:</b> armoured characters march to their square and fight when they capture – squire = pawn, stone golem = rook, war-horse = knight, wizard = bishop, dragon queen = queen, warlord = king. Tap <b>🔄 Turn board</b> to look from the other side, <b>🎵 Music</b> to switch the battle music on or off, <b>⚙ Graphics</b> for Low (faster on slow tablets) or High (castle, torches), or <b>▦ 2D board</b> for the flat board.',
     '♚ King: 1 square any way. ♛ Queen: any distance straight or diagonal. ♜ Rook: straight. ♝ Bishop: diagonal. ♞ Knight: L-shape, jumps over pieces. ♟ Pawn: 1 forward (2 on its first move), captures diagonally.',
     '<b>Castling:</b> tap your king and move it 2 squares towards a rook (neither has moved, nothing between, not through check). <b>En passant</b> and <b>promotion</b> work too – pawns reaching the far side become a queen.',
     'Your king may never be left in <b>check</b> (red glow). <b>Checkmate</b> – no way out of check – wins.',
@@ -966,11 +966,11 @@ function yatzyView(r){
     <table class="ysc"><tr><th></th>${r.order.map(p=>`<th class="${playing&&p===cur?'cur':''}">${esc(nameOf(r,p))}</th>`).join('')}</tr>${rows}</table></div>`;
 }
 // ---- 3D battle chess: chess3d.js (+ lib/three.min.js) loads only when a chess game is shown in 3D on the tablet ----
-let chessMode=LS.get('chessMode','3d'), C3=null, c3Loading=false, c3Failed=false;
+let chessMode=LS.get('chessMode','3d'), chessGfx=LS.get('chessGfx','high'), chessMusic=LS.get('chessMusic',true), C3=null, c3Loading=false, c3Failed=false;
 const chess3dOn=()=>chessMode==='3d'&&!c3Failed&&role==='table';
 function c3Load(){ if(C3||c3Loading||c3Failed) return; c3Loading=true;
-  import('./chess3d.js?v=2').then(M=>{
-    try{ C3=M.create({onTap:i=>chessTap(i),onSlow:()=>{ if(LS.get('c3keep',0)) return; if(C3) C3.lowGfx(); toast('3D was slow – switched to lighter graphics. Tap "2D board" if it is still slow.'); }});
+  import('./chess3d.js?v=3').then(M=>{
+    try{ C3=M.create({quality:chessGfx,onTap:i=>chessTap(i),onSlow:()=>{ if(LS.get('c3keep',0)||chessGfx==='low') return; chessGfx='low'; LS.set('chessGfx',chessGfx); if(C3) C3.setQuality('low'); render(); toast('3D was slow – switched to Low graphics. Tap "2D board" if it is still slow.'); }});
     if(C3&&location.hostname==='localhost') window.__C3=C3;
     }catch(e){ console.warn(e); c3Failed=true; toast('3D board not available on this tablet – showing the 2D board'); }
     c3Loading=false; render(); })
@@ -981,11 +981,12 @@ function c3State(r){ const s=r.s, side=r.turn===0?'w':'b', playing=r.status==='p
   return {b:s.b,last:s.last||[],pick:cPick,targets:legal.filter(m=>m[0]===cPick).map(m=>m[1]),check:playing&&cInCheck(s,side),turn:side,
     over:r.status==='over'?{winner:r.winner?(r.order.indexOf(r.winner)===0?'w':'b'):null,mate:/CHECKMATE/.test(lastLog)}:null}; }
 // the 3D board takes all the room it can: captured pieces and buttons sit on top of it in the corners
-function c3Size(){ const W=window.innerWidth, wide=W>900, w=W-(wide?330:28), h=Math.max(320,Math.min(window.innerHeight-(wide?215:300),Math.round(w*(wide?.9:1.08)))); return [w,h]; }
+function c3Size(){ const W=window.innerWidth, wide=W>900, w=W-(wide?330:28), h=Math.max(320,Math.min(window.innerHeight-(wide?215:300)-(room&&room.status==='over'?45:0),Math.round(w*(wide?.9:1.08)))); return [w,h]; }
 function chessAfter(){ // put the persistent 3D canvas into the freshly rendered page
   if(!C3||!room||room.game!=='chess'||room.status==='lobby'||!chess3dOn()) return;
   const host=document.getElementById('c3host'); if(!host) return;
   host.prepend(C3.el); C3.size(...c3Size()); C3.update(c3State(room));
+  if(window.FX&&FX.music) FX.music(chessMusic&&room.status==='playing');
 }
 async function chessTap(i){
   if(!room||room.status!=='playing'||room.game!=='chess') return;
@@ -997,9 +998,11 @@ function chessView(r){
   const bs=bsize(40), s=r.s, side=r.turn===0?'w':'b', playing=r.status==='playing';
   if(cPick>=0&&(!playing||cSide(s.b[cPick])!==side)) cPick=-1;
   const capt3=(str,col)=>`<div class="capt"><span class="cp ${col}" style="font-size:26px">${[...(str||'')].sort((a,b)=>'qrbnp'.indexOf(a.toLowerCase())-'qrbnp'.indexOf(b.toLowerCase())).map(cGlyph).join('')}</span></div>`;
-  const btns=`<div class="cbtns">${playing?`<button class="ghost" data-act="cdraw">🤝 Agree draw</button>`:''}${chess3dOn()&&C3?`<button class="ghost" data-act="c3flip">🔄 Turn board</button>`:''}${role==='table'&&!c3Failed?`<button class="ghost" data-act="c3mode">${chessMode==='3d'?'▦ 2D board':'✨ 3D battle board'}</button>`:''}</div>`;
+  const td=chess3dOn()&&C3;   // on the 3D board the buttons are small icons in the top-right corner (labels in their tooltips and the Rules)
+  const B=(act,icon,label)=>`<button class="ghost" data-act="${act}" title="${label}">${td?icon:icon+' '+label}</button>`;
+  const btns=`<div class="cbtns">${playing?B('cdraw','🤝','Agree draw'):''}${td?B('c3flip','🔄','Turn board')+B('c3music',chessMusic?'🎵':'🔇',chessMusic?'Music on':'Music off')+`<button class="ghost" data-act="c3gfx" title="Graphics">⚙ ${chessGfx==='high'?'High':'Low'}</button>`:''}${role==='table'&&!c3Failed?(chessMode==='3d'?B('c3mode','▦','2D board'):`<button class="ghost" data-act="c3mode">✨ 3D battle board</button>`):''}</div>`;
   if(chess3dOn()){ c3Load();
-    if(C3){ const [w,h]=c3Size(); return `<div id="c3host" style="width:${w}px;height:${h}px"><div class="c3ov tl">${capt3(s.capB,'w')}</div><div class="c3ov bl">${capt3(s.capW,'b')}</div><div class="c3ov br">${btns}</div></div>`; } }
+    if(C3){ const [w,h]=c3Size(); return `<div id="c3host" style="width:${w}px;height:${h}px"><div class="c3ov tl">${capt3(s.capB,'w')}</div><div class="c3ov bl">${capt3(s.capW,'b')}</div><div class="c3ov tr">${btns}</div></div>`; } }
   return chess2dView(r,bs,btns);
 }
 function chess2dView(r,bs,btns){
@@ -1132,7 +1135,8 @@ function renderPlayer(){
 }
 // games that use fx.js sounds/animations on the tablet (mute button shows for these)
 const FX_GAMES=['property','conquest','island','tiles','chess'];
-function fxSetup(){ if(window.FX) FX.setup(role==='table'&&!!room&&room.status!=='lobby'&&FX_GAMES.includes(room.game)); }
+function fxSetup(){ if(!window.FX) return; FX.setup(role==='table'&&!!room&&room.status!=='lobby'&&FX_GAMES.includes(room.game));
+  if(FX.music&&!(role==='table'&&room&&room.game==='chess'&&room.status==='playing'&&chessMode==='3d'&&chessMusic)) FX.music(false); }
 if(window.FX) FX.setRender(()=>render());
 function render(){ fxSetup(); if(!db) return; if(!role||!code) return renderHome(); if(!room){ $app.innerHTML=`<div class="wrap"><div class="panel"><h2>Room closed</h2><button class="big" data-act="home">Back</button></div></div>`; return; } if(role==='table'&&room.game==='words') WD.ensure(room,()=>{ if(room&&room.game==='words') render(); }); role==='table'?(TFX.before(),renderTable(),TFX.table(room),chessAfter(),scheduleBot()):(renderPlayer(),TFX.phone(room,pid)); }
 window.addEventListener('resize',()=>{ if(!rnTyping()) render(); });
@@ -1195,6 +1199,8 @@ document.addEventListener('click',async e=>{
     case 'csq': chessTap(+el.dataset.i); return;
     case 'c3mode': chessMode=chessMode==='3d'?'2d':'3d'; LS.set('chessMode',chessMode); if(C3&&chessMode==='2d') C3.finish(); render(); return;
     case 'c3flip': if(C3) C3.flip(); return;
+    case 'c3music': chessMusic=!chessMusic; LS.set('chessMusic',chessMusic); render(); return;
+    case 'c3gfx': chessGfx=chessGfx==='high'?'low':'high'; LS.set('chessGfx',chessGfx); if(C3) C3.setQuality(chessGfx); render(); return;
     case 'dsq':{
       if(room.status!=='playing') return;
       const i=+el.dataset.i, side=room.turn===0?'r':'w', ch=room.s.b[i];

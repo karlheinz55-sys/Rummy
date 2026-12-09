@@ -72,17 +72,49 @@
     thud(){ tone(110,.25,{type:'sine',vol:.4,to:50}); noise(.12,{vol:.25,freq:500,type:'lowpass'}); },
     check(){ for(let k=0;k<2;k++){ tone(988,.14,{type:'square',vol:.07,at:k*.3}); tone(740,.14,{type:'square',vol:.07,at:k*.3+.15}); } },
     mate(){ [[196,0],[233,.25],[294,.5]].forEach(([f,at])=>tone(f,.6,{type:'sawtooth',vol:.06,at})); tone(98,1.4,{type:'sine',vol:.3,at:.75,to:70}); noise(1,{vol:.2,at:.75,freq:300,type:'lowpass'}); },
+    // battle chess
+    sword(){ [1800,2650,3720,5100].forEach((f,k)=>tone(f*(.97+Math.random()*.06),.35-k*.05,{type:'sine',vol:.09-k*.015})); noise(.06,{vol:.3,freq:6500,q:1.5}); },
+    grunt(){ const f=110+Math.random()*60; tone(f,.17,{type:'sawtooth',vol:.11,to:f*.7}); noise(.12,{vol:.1,freq:650+Math.random()*300,q:4}); },
+    groan(){ tone(190,.7,{type:'sawtooth',vol:.07,to:85}); noise(.55,{vol:.06,freq:520,q:5,to:240}); },
+    roar(){ noise(.9,{vol:.35,freq:280,to:900,q:1.4}); tone(78,.9,{type:'sawtooth',vol:.15,to:52}); tone(118,.8,{type:'sawtooth',vol:.08,to:66,at:.05}); },
+    fire(){ noise(.8,{vol:.3,freq:1400,to:350,q:.7,type:'lowpass'}); for(let k=0;k<8;k++) noise(.03,{vol:.14,at:k*.09+Math.random()*.04,freq:3200,q:2}); },
+    stone(){ noise(.45,{vol:.28,freq:220,to:110,q:3}); },
+    crumble(){ for(let k=0;k<10;k++) knock(k*.05+Math.random()*.03,.2,110+Math.random()*220); noise(.5,{vol:.2,freq:800,type:'lowpass'}); },
+    gust(){ noise(.5,{vol:.3,freq:380,to:1600,q:1}); },
+    glass(){ [2093,2637,3136,3951].forEach((f,k)=>tone(f,.4,{vol:.06,at:k*.03})); noise(.15,{vol:.2,freq:6000,q:2}); },
+    neigh(){ tone(720,.5,{type:'sawtooth',vol:.06,to:430}); tone(940,.16,{type:'square',vol:.03,at:.05,to:1250}); },
+    gallop(){ [0,.09,.25,.34].forEach(at=>knock(at,.25,200)); },
+    horn(){ [[293,0,.9],[440,.5,.5],[587,.9,1.4]].forEach(([f,at,d])=>{ tone(f,d,{type:'sawtooth',vol:.07,at,attack:.06}); tone(f*1.003,d,{type:'square',vol:.03,at,attack:.06}); }); },
     bell(){ tone(1760,.8,{type:'sine',vol:.12}); tone(2640,.6,{type:'sine',vol:.05}); },
   };
   FX.SOUNDS=Object.keys(SOUNDS);
   FX.play=function(name){ if(!FX.on||muted||!ctx||!SOUNDS[name]) return; if(ctx.state==='suspended') ctx.resume(); try{ SOUNDS[name](); }catch(e){ console.warn('fx',e); } };
   FX.isMuted=()=>muted;
-  FX.toggleMute=function(){ muted=!muted; try{ localStorage.setItem('fxMuted',muted?'1':'0'); }catch{} unlock(); paintMute(); if(!muted){ const o=FX.on; FX.on=true; FX.play('click'); FX.on=o; } };
+
+  /* ---------------- battle music (synthesised loop: war drums, bass ostinato, brass stabs) ---------------- */
+  let mus=null;
+  const NOTE=n=>440*Math.pow(2,(n-69)/12);
+  function mVoice(t,f,dur,type,vol,cut,g){ const o=ctx.createOscillator(), a=ctx.createGain(), fl=ctx.createBiquadFilter(); o.type=type; o.frequency.setValueAtTime(f,t); fl.type='lowpass'; fl.frequency.value=cut;
+    a.gain.setValueAtTime(0.0001,t); a.gain.exponentialRampToValueAtTime(vol,t+.02); a.gain.exponentialRampToValueAtTime(0.0001,t+dur); o.connect(fl); fl.connect(a); a.connect(g); o.start(t); o.stop(t+dur+.05); }
+  function mDrum(t,vol,g){ const o=ctx.createOscillator(), a=ctx.createGain(); o.frequency.setValueAtTime(120,t); o.frequency.exponentialRampToValueAtTime(42,t+.25); a.gain.setValueAtTime(vol,t); a.gain.exponentialRampToValueAtTime(0.0001,t+.38); o.connect(a); a.connect(g); o.start(t); o.stop(t+.42); }
+  const BARS=[[50,[62,65,69]],[46,[58,62,65]],[48,[60,64,67]],[45,[61,64,69]]];   // Dm  Bb  C  A
+  function musTick(){ if(!mus) return; const g=mus.g, e8=60/100/2;
+    while(mus.next<ctx.currentTime+.3){ const t=mus.next, s=mus.step, bar=BARS[Math.floor(s/8)%4], k=s%8;
+      if([0,3,4,6].includes(k)) mDrum(t,k===0?.5:.3,g);
+      if(s%32===31) for(let r=0;r<3;r++) mDrum(t+r*e8/3,.22,g);
+      mVoice(t,NOTE(bar[0]-12+[0,0,12,0,0,0,10,7][k]),e8*.9,'sawtooth',.08,480,g);
+      if(k===0||k===5) bar[1].forEach(n=>{ const d=k===0?e8*3:e8*1.5; mVoice(t,NOTE(n),d,'sawtooth',.03,1400,g); mVoice(t,NOTE(n)*1.005,d,'square',.012,1100,g); });
+      mus.step++; mus.next+=e8; } }
+  // FX.music(true/false): call as often as you like (every render); plays only on the tablet with sound on
+  FX.music=function(want){ const on=!!want&&FX.on&&!muted&&!!ctx&&ctx.state==='running';
+    if(on&&!mus){ const g=ctx.createGain(); g.gain.setValueAtTime(.0001,ctx.currentTime); g.gain.exponentialRampToValueAtTime(.45,ctx.currentTime+1.5); g.connect(master); mus={g,next:ctx.currentTime+.1,step:0,timer:setInterval(musTick,90)}; }
+    else if(!on&&mus){ const m=mus; mus=null; clearInterval(m.timer); m.g.gain.setTargetAtTime(0.0001,ctx.currentTime,.25); setTimeout(()=>{ try{ m.g.disconnect(); }catch{} },1500); } };
+  FX.toggleMute=function(){ muted=!muted; if(muted) FX.music(false); try{ localStorage.setItem('fxMuted',muted?'1':'0'); }catch{} unlock(); paintMute(); if(!muted){ const o=FX.on; FX.on=true; FX.play('click'); FX.on=o; } };
 
   /* ---------------- mute button (fixed, outside #app so renders don't wipe it) ---------------- */
   let btn=null;
   function paintMute(){ if(btn){ btn.textContent=muted?'🔇':'🔊'; btn.title=muted?'Sound off – tap to turn on':'Sound on – tap to mute'; } }
-  FX.setup=function(on){ FX.on=!!on;
+  FX.setup=function(on){ FX.on=!!on; if(!on&&FX.music) FX.music(false);
     if(on&&!btn){ btn=document.createElement('button'); btn.className='fxmute'; btn.type='button'; btn.addEventListener('click',e=>{ e.stopPropagation(); FX.toggleMute(); }); document.body.appendChild(btn); paintMute(); }
     if(btn) btn.style.display=on?'':'none'; };
   FX.setRender=fn=>{ renderFn=fn; };
