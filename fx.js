@@ -29,12 +29,21 @@
     try{ if(!iosKick){ iosKick=new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='); iosKick.setAttribute('playsinline',''); iosKick.loop=false; }
       const p=iosKick.play(); if(p&&p.catch) p.catch(()=>{}); }catch{} }
   const wake=()=>{ if(ctx&&ctx.state!=='running'&&ctx.state!=='closed'){ try{ const p=ctx.resume(); if(p&&p.catch) p.catch(()=>{}); }catch{} } };
-  function unlock(){ if(!muted) kickIOS(); if(ctx){ wake(); return; }
-    const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
-    ctx=new AC(); master=ctx.createGain(); master.gain.value=.55; master.connect(ctx.destination);
-    // a short compressor keeps stacked sounds from clipping
-    const comp=ctx.createDynamicsCompressor(); master.disconnect(); master.connect(comp); comp.connect(ctx.destination); }
-  ['pointerdown','touchstart','keydown','click'].forEach(e=>document.addEventListener(e,unlock,{capture:true,passive:true}));
+  const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  // Called on every tap. Android Chrome / Samsung Internet only let audio start on a "real" gesture
+  // (touchend/pointerup/click, not touchstart), so we try on all of them, resume, and play a silent buffer.
+  function unlock(){ try{
+    if(isIOS&&!muted) kickIOS();
+    if(!ctx){ const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
+      ctx=new AC(); master=ctx.createGain(); master.gain.value=.55;
+      // a short compressor keeps stacked sounds from clipping
+      const comp=ctx.createDynamicsCompressor(); master.connect(comp); comp.connect(ctx.destination);
+      ctx.onstatechange=()=>paintTap(); }
+    wake();
+    if(ctx.state!=='running'||!primed){ const b=ctx.createBuffer(1,1,ctx.sampleRate), src=ctx.createBufferSource(); src.buffer=b; src.connect(ctx.destination); src.start(0); primed=true; }
+  }catch(e){ console.warn('fx unlock',e); } paintTap(); }
+  let primed=false;
+  ['pointerdown','pointerup','touchstart','touchend','mousedown','keydown','click'].forEach(e=>document.addEventListener(e,unlock,{capture:true,passive:true}));
   document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') wake(); });
   let noiseBuf=null;
   function noiseBuffer(){ if(noiseBuf) return noiseBuf; const n=ctx.sampleRate; noiseBuf=ctx.createBuffer(1,n,n); const d=noiseBuf.getChannelData(0); for(let i=0;i<n;i++) d[i]=Math.random()*2-1; return noiseBuf; }
@@ -160,13 +169,22 @@
   FX.music=function(want){ const on=!!want&&FX.on&&!muted&&!!ctx&&ctx.state==='running';
     if(on&&!mus){ const g=ctx.createGain(); g.gain.setValueAtTime(.0001,ctx.currentTime); g.gain.exponentialRampToValueAtTime(.45,ctx.currentTime+1.5); g.connect(master); mus={g,next:ctx.currentTime+.1,step:0,timer:setInterval(musTick,90)}; }
     else if(!on&&mus){ const m=mus; mus=null; clearInterval(m.timer); m.g.gain.setTargetAtTime(0.0001,ctx.currentTime,.25); setTimeout(()=>{ try{ m.g.disconnect(); }catch{} },1500); } };
-  FX.toggleMute=function(){ muted=!muted; if(muted) FX.music(false); try{ localStorage.setItem('fxMuted',muted?'1':'0'); }catch{} unlock(); paintMute(); if(!muted){ const o=FX.on; FX.on=true; FX.play('click'); FX.on=o; } };
+  FX.toggleMute=function(){ muted=!muted; if(muted) FX.music(false); try{ localStorage.setItem('fxMuted',muted?'1':'0'); }catch{} unlock(); paintMute(); if(!muted) FX.test(); };
+  // test chime: plays even if the page isn't in a game yet (used when sound is switched on and by the "tap for sound" pill)
+  FX.test=function(){ unlock(); const o=FX.on; FX.on=true; const go=()=>{ FX.play('turn'); FX.on=o; };
+    if(ctx&&ctx.state!=='running'){ const p=ctx.resume(); if(p&&p.then) p.then(()=>{ FX.on=true; go(); },()=>{ FX.on=o; }); else go(); } else go(); };
+  FX.state=()=>ctx?ctx.state:'none';
 
   /* ---------------- mute button (fixed, outside #app so renders don't wipe it) ---------------- */
   let btn=null;
-  function paintMute(){ if(btn){ btn.textContent=muted?'🔇':'🔊'; btn.title=muted?'Sound off – tap to turn on':'Sound on – tap to mute'; } }
+  let tap=null;
+  // "Tap for sound" pill: shows while a game wants sound but the browser hasn't let it start yet
+  function paintTap(){ if(!tap) return; const blocked=FX.on&&!muted&&(!ctx||ctx.state!=='running'); tap.style.display=blocked?'':'none'; }
+  function paintMute(){ paintTap(); if(btn){ btn.textContent=muted?'🔇':'🔊'; btn.title=muted?'Sound off – tap to turn on':'Sound on – tap to mute'; } }
   FX.setup=function(on){ FX.on=!!on; if(!on&&FX.music) FX.music(false);
-    if(on&&!btn){ btn=document.createElement('button'); btn.className='fxmute'; btn.type='button'; btn.addEventListener('click',e=>{ e.stopPropagation(); FX.toggleMute(); }); document.body.appendChild(btn); paintMute(); }
+    if(on&&!btn){ btn=document.createElement('button'); btn.className='fxmute'; btn.type='button'; btn.addEventListener('click',e=>{ e.stopPropagation(); FX.toggleMute(); }); document.body.appendChild(btn);
+      tap=document.createElement('button'); tap.className='fxtap'; tap.type='button'; tap.textContent='🔊 Tap here for sound'; tap.addEventListener('click',e=>{ e.stopPropagation(); FX.test(); setTimeout(paintTap,300); }); document.body.appendChild(tap); paintMute(); }
+    if(tap&&!on) tap.style.display='none'; else paintTap();
     if(btn) btn.style.display=on?'':'none'; };
   FX.setRender=fn=>{ renderFn=fn; };
   let rTimer=null; function rerender(ms=0){ if(rTimer) return; rTimer=setTimeout(()=>{ rTimer=null; if(renderFn) renderFn(); },ms); }
@@ -234,6 +252,8 @@
 
   /* ---------------- styles ---------------- */
   const st=document.createElement('style'); st.textContent=`
+.fxtap{position:fixed;left:70px;bottom:16px;z-index:60;padding:10px 16px;border-radius:999px;font-size:16px;font-weight:800;background:#f5c542;color:#2a2000;border:none;box-shadow:0 4px 14px rgba(0,0,0,.4);cursor:pointer;animation:fxtapb 1.4s ease-in-out infinite}
+@keyframes fxtapb{50%{transform:scale(1.06)}}
 .fxmute{position:fixed;left:12px;bottom:12px;z-index:60;width:48px;height:48px;border-radius:50%;font-size:22px;padding:0;background:rgba(0,0,0,.45);color:#fff;border:2px solid rgba(255,255,255,.35);box-shadow:0 4px 12px rgba(0,0,0,.35);cursor:pointer}
 .fxdice{display:flex;gap:calc(var(--d)*.45);perspective:calc(var(--d)*8);padding:calc(var(--d)*.15)}
 .fxdw{width:var(--d);height:var(--d);animation-fill-mode:both}
