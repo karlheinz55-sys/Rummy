@@ -1,16 +1,16 @@
 // snakes.js – Snakes & Ladders board art + token animation for board.html (tablet).
-// Layout: 7 wooden ladders, 5 illustrated snakes, placed so no two pieces cross or touch
+// Layout: 5 slanted wooden ladders, 5 winding illustrated snakes, placed so no two pieces cross or touch
 // (centre lines at least one square apart) and square numbers sit on badges above everything.
 // Game logic stays in board.html; it imports JUMPS from here. Safe to import in node (no DOM at load).
 
 // [bottom/head square, top/tail square, style]
-const LADDERS=[[2,39],[7,28],[25,65],[32,72],[60,82],[67,94],[71,91]];
-const SNAKES=[ // head, tail, colours [body, dark, pattern, belly], pattern kind, wiggles
-  [97,63,['#3fae4a','#1d6b27','#ffd23f','#c9f2a0'],'bands',3],
-  [86,46,['#e2443b','#8f1a14','#1b1b1b','#ffd0b8'],'coral',3],
-  [51,30,['#8b4fd6','#4b2290','#ff8fd3','#e2cfff'],'spots',2],
-  [41,21,['#f08a24','#9a4a06','#5a2c05','#ffe1b0'],'diamonds',2],
-  [43,23,['#1f9bd1','#0d5a80','#bff3ff','#d8f4ff'],'stripe',2],
+const LADDERS=[[4,21],[7,49],[24,55],[65,99],[69,86]];
+const SNAKES=[ // head, tail, colours [body, dark, pattern, belly], pattern kind
+  [94,71,['#3fae4a','#1d6b27','#ffd23f','#c9f2a0'],'bands'],
+  [81,57,['#e2443b','#8f1a14','#1b1b1b','#ffd0b8'],'coral'],
+  [61,38,['#8b4fd6','#4b2290','#ff8fd3','#e2cfff'],'spots'],
+  [53,26,['#f08a24','#9a4a06','#5a2c05','#ffe1b0'],'diamonds'],
+  [31,9,['#1f9bd1','#0d5a80','#bff3ff','#d8f4ff'],'stripe'],
 ];
 export const JUMPS=Object.fromEntries([...LADDERS,...SNAKES.map(s=>[s[0],s[1]])]);
 
@@ -18,8 +18,8 @@ const U=100; // svg units per square
 export const cellXY=n=>{ const i=n-1, row=Math.floor(i/10), col=row%2===0?i%10:9-i%10; return [(col+.5)*U,(9-row+.5)*U]; };
 
 /* ---------- snake geometry (shared by drawing and the slide animation) ---------- */
-function snakeCurve([a,b,,,waves]){ const [x1,y1]=cellXY(a), [x2,y2]=cellXY(b), dx=x2-x1, dy=y2-y1, L=Math.hypot(dx,dy), nx=-dy/L, ny=dx/L;
-  const amp=Math.min(40,L*.12), N=60, pts=[];
+function snakeCurve([a,b]){ const [x1,y1]=cellXY(a), [x2,y2]=cellXY(b), dx=x2-x1, dy=y2-y1, L=Math.hypot(dx,dy), nx=-dy/L, ny=dx/L;
+  const waves=Math.max(2,Math.round(L/120)), amp=Math.min(42,L*.13), N=70, pts=[];
   for(let k=0;k<=N;k++){ const t=k/N, w=Math.sin(Math.PI*t*waves)*amp*Math.pow(Math.sin(Math.PI*Math.min(1,t*1.15)),.6);
     pts.push([x1+dx*t+nx*w, y1+dy*t+ny*w]); }
   return pts; }
