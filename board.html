@@ -173,7 +173,7 @@
 <script src="art.js"></script>
 <script src="rooms.js?v=1"></script>
 <script src="mjtiles.js?v=1"></script>
-<script src="fx.js?v=7"></script>
+<script src="fx.js?v=8"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -187,6 +187,7 @@ import * as WD from './words.js?v=1';
 import * as Bots from './bots.js?v=8';
 import TFX from './tilefx.js?v=1';
 import * as BS from './bships.js?v=1';
+import * as SL from './snakes.js?v=1';
 const FIREBASE_CONFIG={apiKey:"AIzaSyCky8WgwfPWjrq762Ul3JHNoiqTAPXzRxo",authDomain:"rummy-3c052.firebaseapp.com",
   databaseURL:"https://rummy-3c052-default-rtdb.europe-west1.firebasedatabase.app",projectId:"rummy-3c052",
   storageBucket:"rummy-3c052.firebasestorage.app",messagingSenderId:"1023943535555",appId:"1:1023943535555:web:6b5c2634f49eee64dceb76"};
@@ -214,7 +215,8 @@ const isLocal=(r,p)=>!!(r.players[p]&&r.players[p].local);
 const localOf=r=>r.order.find(p=>isLocal(r,p))||null;
 const CNAMES=['Red','Green','Yellow','Blue'];
 const roll6=()=>1+Math.floor(Math.random()*6);
-const JUMPS={1:38,4:14,9:31,21:42,28:84,36:44,51:67,71:91,80:100,16:6,47:26,49:11,56:53,62:19,64:60,87:24,93:73,95:75,98:78};
+const JUMPS=SL.JUMPS; // layout + art live in snakes.js
+{ const st=document.createElement('style'); st.textContent=SL.CSS; document.head.appendChild(st); }
 // Ludo
 const LOOP=(()=>{const L=[];
   for(let c=1;c<=5;c++)L.push([c,6]); for(let r=5;r>=0;r--)L.push([6,r]); L.push([7,0]);
@@ -386,8 +388,10 @@ function apply(r,pid,a){
         const d=roll6(), from=s.pos[pid]; let to=from+d;
         if(to>100) to=100-(to-100);
         s.dice=d; let msg=`${me} rolled ${d}: ${from}→${to}`;
+        const land=to;
         if(JUMPS[to]){ const j=JUMPS[to]; msg+=j>to?` – 🪜 ladder up to ${j}!`:` – 🐍 snake down to ${j}!`; to=j; }
         s.pos[pid]=to; addLog(r,msg);
+        s.n=(s.n||0)+1; s.mv=s.mv||{}; s.mv[pid]={n:s.n,from,land,to,d}; // lets the tablet replay the move
         if(to===100){ win(r,pid); return r; }
         if(d===6) addLog(r,`Rolled a 6 – ${me} goes again!`); else nextTurn(r);
         return r;
@@ -869,22 +873,22 @@ function localSide(r){
 }
 
 /* --- board views --- */
+let slEl=null; // the board picture is built once and moved into each fresh render (cheap on the tablet)
 function snakesView(r){
-  const bs=bsize(), cell=(n)=>{ const i=n-1, row=Math.floor(i/10), col=row%2===0?i%10:9-i%10; return [col+.5,9-row+.5]; };
-  let cells='';
-  for(let y=0;y<10;y++) for(let x=0;x<10;x++){ const row=9-y, n=row*10+(row%2===0?x:9-x)+1; cells+=`<div style="background:${(x+y)%2?'#fde7b5':'#ffd27a'}">${n}</div>`; }
-  let svg='';
-  Object.entries(JUMPS).forEach(([a,b])=>{ a=+a; const [x1,y1]=cell(a), [x2,y2]=cell(b);
-    if(b>a){ const dx=x2-x1, dy=y2-y1, L=Math.hypot(dx,dy), nx=-dy/L*.18, ny=dx/L*.18; let rungs='';
-      for(let t=.12;t<1;t+=.9/Math.max(2,Math.round(L*1.6))) rungs+=`<line x1="${x1+dx*t+nx}" y1="${y1+dy*t+ny}" x2="${x1+dx*t-nx}" y2="${y1+dy*t-ny}" stroke="#7a4b1d" stroke-width=".07"/>`;
-      svg+=`<line x1="${x1+nx}" y1="${y1+ny}" x2="${x2+nx}" y2="${y2+ny}" stroke="#7a4b1d" stroke-width=".09"/><line x1="${x1-nx}" y1="${y1-ny}" x2="${x2-nx}" y2="${y2-ny}" stroke="#7a4b1d" stroke-width=".09"/>${rungs}`;
-    } else { const mx=(x1+x2)/2+(y2-y1)*.25, my=(y1+y2)/2-(x2-x1)*.25;
-      svg+=`<path d="M${x1} ${y1} Q ${mx+.8} ${my} ${(x1+x2)/2} ${(y1+y2)/2} T ${x2} ${y2}" stroke="#1f8a3a" stroke-width=".22" fill="none" stroke-linecap="round" opacity=".9"/><circle cx="${x1}" cy="${y1}" r=".2" fill="#145c26"/><circle cx="${x1-.07}" cy="${y1-.05}" r=".04" fill="#fff"/><circle cx="${x1+.07}" cy="${y1-.05}" r=".04" fill="#fff"/>`; }
-  });
-  const toks=r.order.map((p,i)=>{ const pos=r.s.pos[p]||0; let [x,y]=pos?cell(pos):[-.6,9.5-i*.7]; x+=pos?((i%2)-.5)*.35:0; y+=pos?(Math.floor(i/2)-.5)*.35:0;
-    return `<div class="tok" style="left:${x*10}%;top:${y*10}%;background:${colorOf(r,p)}"></div>`; }).join('');
-  return `<div class="bwrap" style="--bs:${bs}px;margin-left:30px"><div class="sgrid">${cells}</div><svg class="overlay" viewBox="0 0 10 10">${svg}</svg><div class="overlay">${toks}</div></div>`;
+  const bs=bsize(), cur=r.status==='playing'?r.order[r.turn]:null, sts={}, same={};
+  r.order.forEach(p=>{ sts[p]=role==='table'?SL.tokenAt(code,r,p,window.FX):{state:'rest'}; const n=r.s.pos[p]||0; if(n&&sts[p].state==='rest') (same[n]=same[n]||[]).push(p); });
+  const toks=r.order.map((p,i)=>{ const st=sts[p], n=r.s.pos[p]||0; let x=st.x, ox=0, oy=0;
+    if(st.state==='rest') x=n?SL.cellXY(n).map(v=>v/1000):null;
+    if(!x){ x=[.05,.935]; ox=(i%2?1.5:-1.5); oy=(i>1?1:-1.4); } // waiting on the START square
+    else if(st.state==='rest'&&same[n].length>1){ const j=same[n].indexOf(p); ox=(j%2?2:-1.1); oy=(j>1?2:-.6); }
+    const h=st.hop||0;
+    return `<div class="sltok ${p===cur&&st.state==='rest'?'turn':''}" data-p="${p}" data-ox="${ox}" data-oy="${oy}" style="--c:${colorOf(r,p)};left:${x[0]*100+ox}%;top:${x[1]*100+oy}%;transform:translateY(${-h*55}%) scale(${1+h*.18})"></div>`; }).join('');
+  return `<div class="slwrap" style="--bs:${bs}px"><div id="slslot" style="position:absolute;inset:0"></div><div class="overlay">${toks}</div></div>`;
 }
+function snakesAfter(){ if(!room||room.game!=='snakes'||room.status==='lobby') return; const slot=document.getElementById('slslot'); if(!slot) return;
+  if(!slEl){ const t=document.createElement('div'); t.innerHTML=SL.svg(); slEl=t.firstElementChild; }
+  slot.appendChild(slEl); if(role==='table'&&window.FX) SL.frame(code,room,FX); }
+if(window.FX) FX.addBusy(SL.busy); // bots wait while a token hops, climbs or slides
 function ludoView(r){
   const bs=bsize(), s=r.s, seats=r.order.map(p=>seatOf(r,p));
   const color=Array.from({length:225},()=>'#fff'), mark={};
@@ -1132,7 +1136,7 @@ function renderTable(){
     const view={snakes:snakesView,ludo:ludoView,connect4:c4View,draughts:draughtsView,battleships:bsView,tiles:tilesView,yatzy:yatzyView,chess:chessView,island:r=>IB.view(r,bsize()),conquest:r=>CQ.view(r,bsize()),mahjong:MJ.view,property:r=>PT.view(r,bsize()),words:r=>WD.view(r,bsize())}[r.game](r);
     const banner=r.status==='over'?`<div class="banner"><h2>${r.winner?`🏆 ${esc(nameOf(r,r.winner))} wins!`:'Game over'}</h2><div class="row"><button class="alt" data-act="start">Play again</button><button class="ghost" style="color:#2a2000;background:rgba(0,0,0,.1)" data-act="lobby">Choose another game</button></div></div>`
       :`<div class="turnbar"><span class="dot" style="display:inline-block;vertical-align:middle;background:${r.game==='connect4'?(r.turn?COLORS[2]:COLORS[0]):r.game==='draughts'?(r.turn?'#f4f1e8':'#d12d2d'):r.game==='chess'?(r.turn?'#141414':'#fff'):colorOf(r,cur)}"></span> ${esc(nameOf(r,cur))}'s turn<small>${turnHint(r)}</small></div>`;
-    const dice=(r.game==='snakes'||r.game==='ludo')&&r.s.dice?`<div class="die">${DICE[r.s.dice]}</div>`:'';
+    const dice=r.game==='snakes'&&r.s.dice&&window.FX?`<div class="slside">${FX.dice('sl:'+code,r.s.n||0,[r.s.dice],92)}</div>`:(r.game==='snakes'||r.game==='ludo')&&r.s.dice?`<div class="die">${DICE[r.s.dice]}</div>`:'';
     body=`${banner}<div class="stage">${view}<div class="side">${dice}${localSide(r)}<div class="log">${r.log.map(l=>`<div>${esc(l)}</div>`).join('')}</div></div></div>`;
   }
   $app.innerHTML=`<div class="table g-${r.status==='lobby'?'lobby':r.game}"><div class="tophead"><div class="code">Room <b>${code}</b> · ${esc(g.name)}</div>
@@ -1157,7 +1161,7 @@ function renderPlayer(){
   if(dice){
     const canRoll=myTurn&&(r.game==='snakes'||r.s.phase==='roll');
     small=myTurn?(canRoll?'Tap Roll!':'Tap a glowing token on the tablet'):'';
-    controls=`${r.s.dice?`<div class="row"><div class="die small">${DICE[r.s.dice]}</div></div>`:''}<button class="rollbtn" data-act="roll" ${canRoll?'':'disabled'}>🎲 Roll</button>`;
+    controls=`${r.s.dice?`<div class="row">${r.game==='snakes'&&window.FX?FX.dice('slp:'+code,r.s.n||0,[r.s.dice],64):`<div class="die small">${DICE[r.s.dice]}</div>`}</div>`:''}<button class="rollbtn" data-act="roll" ${canRoll?'':'disabled'}>🎲 Roll</button>`;
     if(r.game==='snakes') controls+=`<div class="muted" style="text-align:center">You're on square <b>${r.s.pos[pid]||0}</b></div>`;
     if(r.game==='ludo') controls+=`<div class="muted" style="text-align:center">Home: <b>${r.s.tok[pid].filter(x=>x===56).length}</b>/4 · Out: <b>${r.s.tok[pid].filter(x=>x>=0&&x<56).length}</b></div>`;
   } else if(r.game==='tiles'){
@@ -1213,11 +1217,11 @@ function renderPlayer(){
     <div style="margin-top:auto" class="row">${r.status==='playing'?'<button class="ghost" data-act="resign">Resign</button>':''}<button class="ghost" data-act="exit">Exit</button></div></div>${rulesTab()}`;
 }
 // games that use fx.js sounds/animations on the tablet (mute button shows for these)
-const FX_GAMES=['property','conquest','island','tiles','chess','draughts','battleships'];
+const FX_GAMES=['property','conquest','island','tiles','chess','draughts','battleships','snakes'];
 function fxSetup(){ if(!window.FX) return; FX.setup(role==='table'&&!!room&&room.status!=='lobby'&&FX_GAMES.includes(room.game));
   if(FX.music&&!(role==='table'&&room&&room.game==='chess'&&room.status==='playing'&&chessMode==='3d'&&chessMusic)) FX.music(false); }
 if(window.FX) FX.setRender(()=>render());
-function render(){ fxSetup(); if(!db) return; if(!role||!code) return renderHome(); if(!room){ $app.innerHTML=`<div class="wrap"><div class="panel"><h2>Room closed</h2><button class="big" data-act="home">Back</button></div></div>`; return; } if(role==='table'&&room.game==='words') WD.ensure(room,()=>{ if(room&&room.game==='words') render(); }); role==='table'?(TFX.before(),renderTable(),TFX.table(room),chessAfter(),draughtsAfter(),scheduleBot()):(renderPlayer(),TFX.phone(room,pid)); }
+function render(){ fxSetup(); if(!db) return; if(!role||!code) return renderHome(); if(!room){ $app.innerHTML=`<div class="wrap"><div class="panel"><h2>Room closed</h2><button class="big" data-act="home">Back</button></div></div>`; return; } if(role==='table'&&room.game==='words') WD.ensure(room,()=>{ if(room&&room.game==='words') render(); }); role==='table'?(TFX.before(),renderTable(),TFX.table(room),chessAfter(),draughtsAfter(),snakesAfter(),scheduleBot()):(renderPlayer(),TFX.phone(room,pid)); }
 window.addEventListener('resize',()=>{ if(!rnTyping()) render(); });
 
 BS.init({FLEET,randomFleet,act,render:()=>render(),toast,room:()=>room,role:()=>role,code:()=>code,pid:()=>pid});

@@ -74,6 +74,13 @@
     dclack(){ tone(1250,.045,{type:'triangle',vol:.2,to:800}); noise(.035,{vol:.28,freq:2800,q:3}); tone(230,.09,{type:'sine',vol:.22,to:150}); },
     dcap(){ knock(0,.4,330); knock(.06,.3,460); noise(.18,{vol:.16,at:.05,freq:1500,to:300,q:1}); tone(620,.18,{type:'square',vol:.04,at:.08,to:240}); },
     dcrown(){ [784,988,1175,1568,1976].forEach((f,k)=>tone(f,.28,{type:'triangle',vol:.11,at:k*.07})); noise(.5,{vol:.05,at:.2,freq:9000,q:4}); tone(1568,.6,{type:'sine',vol:.06,at:.4}); },
+    // snakes & ladders
+    boing(){ tone(180,.35,{type:'sine',vol:.25,to:520}); tone(260,.3,{type:'triangle',vol:.08,at:.05,to:700}); },
+    ladder(){ [523,587,659,784,880,1047,1175].forEach((f,k)=>{ tone(f,.1,{type:'triangle',vol:.13,at:k*.09}); knock(k*.09,.12,300+k*30); }); },
+    hiss(){ noise(.7,{vol:.22,freq:6500,q:.8,type:'highpass'}); },
+    slide(){ tone(1400,.9,{type:'sine',vol:.12,to:180}); tone(1420,.9,{type:'triangle',vol:.05,to:190}); },
+    yay(){ [784,988,1319].forEach((f,k)=>tone(f,.22,{type:'triangle',vol:.12,at:k*.08})); noise(.3,{vol:.04,at:.15,freq:9000,q:4}); },
+    aww(){ tone(440,.35,{type:'sawtooth',vol:.05,to:400}); tone(392,.6,{type:'sawtooth',vol:.05,at:.3,to:300}); },
     // chess battles
     swing(){ noise(.22,{vol:.22,freq:600,to:3500,q:1.5}); },
     clang(){ [523,1187,1739,2631].forEach((f,k)=>tone(f,.5-k*.08,{type:'sine',vol:.12-k*.02})); noise(.05,{vol:.25,freq:5000,q:2}); },
