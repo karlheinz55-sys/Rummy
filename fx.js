@@ -64,6 +64,10 @@
     tile(){ noise(.04,{vol:.12,freq:3000,q:3}); tone(900,.05,{type:'triangle',vol:.08,to:1300}); },
     tiledrop(){ knock(0,.3,420); noise(.03,{vol:.12,at:.01,freq:4500,q:5}); },
     shuffle(){ for(let k=0;k<14;k++) knock(k*.04+Math.random()*.02,.1,380+Math.random()*200); },
+    // draughts
+    dclack(){ tone(1250,.045,{type:'triangle',vol:.2,to:800}); noise(.035,{vol:.28,freq:2800,q:3}); tone(230,.09,{type:'sine',vol:.22,to:150}); },
+    dcap(){ knock(0,.4,330); knock(.06,.3,460); noise(.18,{vol:.16,at:.05,freq:1500,to:300,q:1}); tone(620,.18,{type:'square',vol:.04,at:.08,to:240}); },
+    dcrown(){ [784,988,1175,1568,1976].forEach((f,k)=>tone(f,.28,{type:'triangle',vol:.11,at:k*.07})); noise(.5,{vol:.05,at:.2,freq:9000,q:4}); tone(1568,.6,{type:'sine',vol:.06,at:.4}); },
     // chess battles
     swing(){ noise(.22,{vol:.22,freq:600,to:3500,q:1.5}); },
     clang(){ [523,1187,1739,2631].forEach((f,k)=>tone(f,.5-k*.08,{type:'sine',vol:.12-k*.02})); noise(.05,{vol:.25,freq:5000,q:2}); },
