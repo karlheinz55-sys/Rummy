@@ -7,11 +7,12 @@ import * as IB from './island.js?v=2';
 import * as CQ from './conquest.js?v=2';
 import * as MJ from './mahjong.js?v=1';
 import * as PT from './property.js?v=2';
+import * as QZ from './quiz.js?v=1';
 import * as WD from './words.js?v=1';
 
 export const LEVELS=['easy','medium','hard'];
 export const LEVEL_NAME={easy:'Easy',medium:'Medium',hard:'Hard'};
-export const BOT_NAMES=['Robo Rita','Captain Chip','Bleep','Byte Bert'];
+export const BOT_NAMES=['Robo Rita','Captain Chip','Bleep','Byte Bert','Professor Pixel','Dial-up Dora'];
 const rnd=n=>Math.floor(Math.random()*n);
 const pick=a=>a[rnd(a.length)];
 const lvl=(r,p)=>(r.players[p]&&r.players[p].bot)||null;
@@ -22,6 +23,7 @@ export function who(r){
   if(!r||r.status!=='playing') return null;
   if(r.game==='mahjong') return MJ.botWho(r);
   if(r.game==='words') return WD.botWho(r);
+  if(r.game==='quiz') return QZ.botWho(r);
   const s=r.s||{}, cur=r.order[r.turn];
   if(r.game==='battleships'&&s.phase==='setup'){ return r.order.find(p=>isBot(r,p)&&!(s.ready||{})[p])||null; }
   if(r.game==='island'){
@@ -38,6 +40,7 @@ export function who(r){
 export function delay(r,a){
   if(r.game==='mahjong') return MJ.botDelay(r,a);
   if(r.game==='words') return WD.botDelay(r,a);
+  if(r.game==='quiz') return QZ.botDelay(r,a);
   if(!a) return 900;
   if(a.type==='yhold') return 450;
   if(a.type==='ibMode') return 500;
@@ -64,6 +67,7 @@ export function move(r,bp,L){
     case 'mahjong': return MJ.botMove(r,bp,level);
     case 'property': return property(r,bp,level);
     case 'words': return WD.botMove(r,bp,level);
+    case 'quiz': return QZ.botMove(r,bp,level);
   }
   return null;
 }
@@ -73,6 +77,7 @@ export function fallback(r,bp,L){
   switch(r.game){
     case 'mahjong': return MJ.botFallback(r,bp);
     case 'words': return WD.botFallback(r,bp);
+    case 'quiz': return QZ.botFallback(r,bp);
     case 'tiles': return {type:'draw'};
     case 'yatzy': { const open=L.YCATS.map(x=>x[0]).filter(k=>s.sc[bp][k]==null); return s.rolls?{type:'yscore',k:open[0]}:{type:'yroll'}; }
     case 'conquest': return CQ.botFallback(r,bp);

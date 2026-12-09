@@ -152,6 +152,11 @@ const A={
   property:()=>bg('#8bd450','#4c9a2a')+
     [[44,'#e2364b'],[84,'#2f74e0'],[124,'#ffd23f']].map(([x,c])=>`<g transform="translate(${x} 64)"><rect x="-14" y="-14" width="28" height="24" fill="#fff8e8" ${SW}/><path d="M-18 -12 L0 -30 L18 -12Z" fill="${c}" ${SW}/><rect x="-4" y="-2" width="8" height="12" fill="${c}" ${SW} stroke-width="2"/></g>`).join('')+
     `<g transform="translate(24 26) rotate(-12)"><rect x="-14" y="-8" width="28" height="16" rx="2" fill="#bde8a8" ${SW} stroke-width="2"/>${txt(0,4,'$',11,O)}</g>`,
+  quiz:()=>bg('#3a3f9e','#1b1d5a')+(()=>{ const C=['#2f7fe0','#e0479e','#f2b630','#2fae4e','#f07a24','#8a4fd8']; let g='<circle cx="62" cy="54" r="40" fill="#d9a72b" '+SW+'/>';
+      for(let k=0;k<6;k++){ const a1=(-90+k*60)*Math.PI/180, a2=(-30+k*60)*Math.PI/180; g+=`<path d="M62 54 L${(62+35*Math.cos(a1)).toFixed(1)} ${(54+35*Math.sin(a1)).toFixed(1)} A35 35 0 0 1 ${(62+35*Math.cos(a2)).toFixed(1)} ${(54+35*Math.sin(a2)).toFixed(1)}Z" fill="${C[k]}" ${SW} stroke-width="2"/>`; }
+      g+=`<circle cx="62" cy="54" r="12" fill="#fff3c4" ${SW} stroke-width="2"/>`+txt(62,59,'?',14,O);
+      g+=`<g transform="translate(126 62)"><circle r="17" fill="#fff" ${SW}/>`; for(let k=0;k<6;k++){ const a1=(-90+k*60)*Math.PI/180, a2=(-30+k*60)*Math.PI/180; g+=`<path d="M0 0 L${(13*Math.cos(a1)).toFixed(1)} ${(13*Math.sin(a1)).toFixed(1)} A13 13 0 0 1 ${(13*Math.cos(a2)).toFixed(1)} ${(13*Math.sin(a2)).toFixed(1)}Z" fill="${k%2?C[k]:'#2a2440'}" stroke="${O}" stroke-width="1.5"/>`; } g+='</g>';
+      return g+bubble(128,24,'A? B?',40)+star(20,22,9)+spark(146,90,5); })(),
   conquest:()=>bg('#c9a66b','#8a6a36')+
     `<path d="M20 30 Q40 14 64 24 Q80 14 96 26 Q120 18 140 34 Q146 56 126 72 Q100 86 76 76 Q50 88 30 72 Q14 54 20 30Z" fill="#a8d08d" ${SW}/>
     <path d="M64 24 Q62 50 76 76 M96 26 Q90 54 126 72 M30 52 Q60 48 140 50" fill="none" stroke="${O}" stroke-width="2" stroke-dasharray="4 3"/>`+pawn(46,46,'#e2364b',.8)+pawn(108,40,'#2f74e0',.8)+pawn(98,66,'#ffd23f',.8)+
@@ -216,7 +221,7 @@ const A={
 };
 // a few likely alternative keys for games that other sessions add
 const ALIAS={islands:'island',settlers:'island',builders:'island',yahtzee:'yatzy',dice:'yatzy',colourclash:'clash',colorclash:'clash',uno:'clash',
-  words:'word',wordtiles:'word',scrabble:'word',property:'property',trading:'property',conquer:'conquest',world:'conquest',risk:'conquest',mastermind:'codebreaker',rummikub:'tiles',categories:'cats',mahjongg:'mahjong',majong:'mahjong',tilematch:'mahjongsolo',mjsolo:'mahjongsolo',fillblanks:'blanks',namethree:'three',everyday:'know',straightface:'straight'};
+  words:'word',wordtiles:'word',scrabble:'word',property:'property',trading:'property',conquer:'conquest',world:'conquest',risk:'conquest',mastermind:'codebreaker',rummikub:'tiles',categories:'cats',mahjongg:'mahjong',majong:'mahjong',tilematch:'mahjongsolo',mjsolo:'mahjongsolo',fillblanks:'blanks',namethree:'three',everyday:'know',straightface:'straight',slimkop:'quiz',wheel:'quiz'};
 let n=0;
 window.gameArt=function(key,fallback){
   const k=A[key]?key:ALIAS[key]&&A[ALIAS[key]]?ALIAS[key]:(fallback||'_cards');
