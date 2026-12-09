@@ -171,6 +171,7 @@
 <link rel="stylesheet" href="theme.css">
 <script src="art.js"></script>
 <script src="rooms.js?v=1"></script>
+<script src="awake.js?v=1"></script>
 <script src="fx.js?v=11"></script>
 <script src="cardsound.js?v=2"></script>
 <script src="cardart.js?v=2"></script>
@@ -1169,8 +1170,7 @@ function scheduleBot(){
   botTimer=setTimeout(async()=>{ if(CFX.wait()>60){ scheduleBot(); return; } if(!(await act({type:'bot'},true))) botTimer=setTimeout(scheduleBot,3000); },(quick?900:1300)+CFX.wait());
 }
 function genCode(){const L='ABCDEFGHJKLMNPQRSTUVWXYZ';let s='';for(let i=0;i<4;i++)s+=L[Math.floor(Math.random()*L.length)];return s;}
-async function keepAwake(){try{ if('wakeLock' in navigator) await navigator.wakeLock.request('screen'); }catch{}}
-document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && role==='table') keepAwake(); });
+function keepAwake(){ if(window.RNAwake) RNAwake.want(true); }
 
 /* ---------- screens ---------- */
 function rulesModal(){
@@ -1448,6 +1448,7 @@ function renderPlayer(){
 // sounds + mute button on the tablet once a game is dealt; phones stay quiet
 const cfxHelp={cardHTML:c=>cardHTML(c),isLocal,isBot,nameOf};
 function render(){
+  if(window.RNAwake) RNAwake.want(!!(role&&code&&room));
   if(window.FX) FX.setup(role==='table'&&!!room&&room.status!=='lobby');
   if(!db) return;
   if(!role||!code) return renderHome();

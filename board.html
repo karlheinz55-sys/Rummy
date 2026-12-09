@@ -172,6 +172,7 @@
 <link rel="stylesheet" href="theme.css">
 <script src="art.js"></script>
 <script src="rooms.js?v=1"></script>
+<script src="awake.js?v=1"></script>
 <script src="mjtiles.js?v=1"></script>
 <script src="fx.js?v=11"></script>
 </head>
@@ -821,7 +822,7 @@ async function botAct(a,bp,key){
   }catch(e){ console.warn(e); return false; }
 }
 function genCode(){const L='ABCDEFGHJKLMNPQRSTUVWXYZ';let s='';for(let i=0;i<4;i++)s+=L[Math.floor(Math.random()*L.length)];return s;}
-async function keepAwake(){try{ if('wakeLock' in navigator) await navigator.wakeLock.request('screen'); }catch{}}
+function keepAwake(){ if(window.RNAwake) RNAwake.want(true); }
 
 function rulesTab(){
   if(!room) return '';
@@ -1221,7 +1222,7 @@ const FX_GAMES=['property','conquest','island','tiles','chess','draughts','battl
 function fxSetup(){ if(!window.FX) return; FX.setup(role==='table'&&!!room&&room.status!=='lobby'&&FX_GAMES.includes(room.game));
   if(FX.music&&!(role==='table'&&room&&room.game==='chess'&&room.status==='playing'&&chessMode==='3d'&&chessMusic)) FX.music(false); }
 if(window.FX) FX.setRender(()=>render());
-function render(){ fxSetup(); if(!db) return; if(!role||!code) return renderHome(); if(!room){ $app.innerHTML=`<div class="wrap"><div class="panel"><h2>Room closed</h2><button class="big" data-act="home">Back</button></div></div>`; return; } if(role==='table'&&room.game==='words') WD.ensure(room,()=>{ if(room&&room.game==='words') render(); }); role==='table'?(TFX.before(),renderTable(),TFX.table(room),chessAfter(),draughtsAfter(),snakesAfter(),ludoAfter(),scheduleBot()):(renderPlayer(),TFX.phone(room,pid)); }
+function render(){ if(window.RNAwake) RNAwake.want(!!(role&&code&&room)); fxSetup(); if(!db) return; if(!role||!code) return renderHome(); if(!room){ $app.innerHTML=`<div class="wrap"><div class="panel"><h2>Room closed</h2><button class="big" data-act="home">Back</button></div></div>`; return; } if(role==='table'&&room.game==='words') WD.ensure(room,()=>{ if(room&&room.game==='words') render(); }); role==='table'?(TFX.before(),renderTable(),TFX.table(room),chessAfter(),draughtsAfter(),snakesAfter(),ludoAfter(),scheduleBot()):(renderPlayer(),TFX.phone(room,pid)); }
 window.addEventListener('resize',()=>{ if(!rnTyping()) render(); });
 
 BS.init({FLEET,randomFleet,act,render:()=>render(),toast,room:()=>room,role:()=>role,code:()=>code,pid:()=>pid});

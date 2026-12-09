@@ -201,6 +201,7 @@
 <link rel="stylesheet" href="theme.css">
 <script src="art.js"></script>
 <script src="rooms.js?v=1"></script>
+<script src="awake.js?v=1"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -2418,7 +2419,7 @@ async function act(a){
   }catch(e){ toast('Connection problem: '+e.message); return false; }
 }
 function genCode(){const L='ABCDEFGHJKLMNPQRSTUVWXYZ';let s='';for(let i=0;i<4;i++)s+=L[Math.floor(Math.random()*L.length)];return s;}
-async function keepAwake(){try{ if('wakeLock' in navigator) await navigator.wakeLock.request('screen'); }catch{}}
+function keepAwake(){ if(window.RNAwake) RNAwake.want(true); }
 
 /* ---- ink (Draw & Guess) ---- */
 const INKCOLS=['#111111','#e23b3b','#2f74e0','#2fae4e','#f2c230','#ff8c1a','#a052e0','#8b5a2b','#ff5fa2'];
@@ -2551,7 +2552,7 @@ function renderPlayer(){
   if(g.after) g.after(r);
   updateTimers();
 }
-function render(){ if(!db) return; if(!role||!code) return renderHome(); if(!room){ $app.innerHTML=`<div class="wrap"><div class="panel"><h2>Room closed</h2><button class="big" data-act="home">Back</button></div></div>`; return; } role==='table'?renderTable():renderPlayer(); }
+function render(){ if(window.RNAwake) RNAwake.want(!!(role&&code&&room)); if(!db) return; if(!role||!code) return renderHome(); if(!room){ $app.innerHTML=`<div class="wrap"><div class="panel"><h2>Room closed</h2><button class="big" data-act="home">Back</button></div></div>`; return; } role==='table'?renderTable():renderPlayer(); }
 let rsT=null; window.addEventListener('resize',()=>{ clearTimeout(rsT); rsT=setTimeout(()=>{ if(!rnTyping()) render(); },200); });
 
 /* ---- clock: timers, auto-advance ---- */
