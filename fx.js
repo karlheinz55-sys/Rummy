@@ -150,6 +150,8 @@
   FX.register=function(name,fn){ SOUNDS[name]=()=>fn(ctx,master); FX.SOUNDS=Object.keys(SOUNDS); };
   FX.play=function(name){ if(!FX.on||muted||!ctx||!SOUNDS[name]) return; wake(); try{ SOUNDS[name](); }catch(e){ console.warn('fx',e); } };
   FX.isMuted=()=>muted;
+  // FX.raw((ac,t)=>{...}): build your own WebAudio nodes on the live context (tablet only, respects mute)
+  FX.raw=function(fn){ if(!FX.on||muted||!ctx) return; wake(); try{ fn(ctx,ctx.currentTime+.01); }catch(e){ console.warn('fx raw',e); } };
 
   /* ---------------- battle music (synthesised loop: war drums, bass ostinato, brass stabs) ---------------- */
   let mus=null;

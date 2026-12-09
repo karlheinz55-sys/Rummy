@@ -1,7 +1,10 @@
 // bships.js – Battleships look, fleet placement and shot animations for board.html.
 // Game rules (fire, bsReady validation, random fleets) stay in board.html's LOGIC block.
 // Board.html calls BS.init(ctx) once, then BS.grid / BS.editor / BS.tally in its views and BS.click for data-act="bs…".
+import {SOUNDS as BSND} from './bsfx.js?v=1';
 const FXG=()=>globalThis.FX;
+// battleship sounds come from bsfx.js (louder, more realistic); others from fx.js
+const bsPlay=n=>{ const F=FXG(); if(!F) return; if(BSND[n]&&F.raw) F.raw((ac,t)=>BSND[n](ac,t)); else F.play(n); };
 let C=null;                 // ctx from board.html: {FLEET, randomFleet, act, render, toast, room(), role(), code(), pid(), localOf}
 let draft=null;             // fleet being placed on this device: {who, key, ships:[{n,len,r,c,h,placed}], sel}
 let drag=null;              // pointer drag in progress
@@ -126,7 +129,7 @@ function diff(r){ const s=r.s; if(!s||!s.shots||!C) return;
   const hit=!!s.last.hit, sunk=hit&&ship&&ship.sunk?ship.n:null;
   anim={owner,cell:s.last.cell,hit,sunk,t0:now(),impact:760,sinkAt:1500,end:sunk?4300:hit?2100:1800};
   const F=FXG();
-  if(F){ F.play('bomb'); setTimeout(()=>F.play(hit?'blast':'splash'),anim.impact); if(sunk){ setTimeout(()=>F.play('kaboom'),anim.sinkAt); setTimeout(()=>F.play('sink'),anim.sinkAt+1100); } F.rerender(anim.end+40); }
+  if(F){ bsPlay('bomb'); setTimeout(()=>bsPlay(hit?'blast':'splash'),anim.impact); if(sunk){ setTimeout(()=>bsPlay('kaboom'),anim.sinkAt); setTimeout(()=>bsPlay('sink'),anim.sinkAt+1100); } F.rerender(anim.end+40); }
   if(C.role()==='player'&&owner===C.pid()&&hit&&navigator.vibrate) try{ navigator.vibrate(sunk?[120,60,120,60,300]:[90,40,160]); }catch{}
 }
 
@@ -173,7 +176,7 @@ export function click(el){ const a=el.dataset.act, r=C.room(); if(!r||r.game!=='
     case 'bsClear': draft.ships.forEach(x=>x.placed=false); draft.sel=0; snd('click'); C.render(); return true;
     case 'bsReady':{ if(!allPlaced()) return true;
       const ships=draft.ships.map(x=>({n:x.n,cells:cellsOf(x)})), who=draft.who;
-      C.act({type:'bsReady',ships},false,C.role()==='table'?who:null).then(ok=>{ if(ok){ snd('sonar'); draft=null; C.render(); } }); return true; }
+      C.act({type:'bsReady',ships},false,C.role()==='table'?who:null).then(ok=>{ if(ok){ bsPlay('sonar'); draft=null; C.render(); } }); return true; }
   }
   return false; }
 
