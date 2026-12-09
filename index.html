@@ -134,6 +134,7 @@
   .bar{display:flex;gap:8px;flex-wrap:wrap}
   .bar button{flex:1;padding:11px 8px;font-size:14px}
   /* tablet player's hand */
+  .table .log{padding-left:66px} /* room for the sound button */
   .tabhand{background:var(--panel);border-radius:16px;padding:10px 12px;margin:8px 0;border:3px solid transparent}
   .tabhand.mine{border-color:var(--gold)}
   .tabhand .th-top{display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:15px}
@@ -146,12 +147,14 @@
 <link rel="stylesheet" href="theme.css">
 <script src="art.js"></script>
 <script src="rooms.js?v=1"></script>
+<script src="fx.js?v=8"></script>
 </head>
 <body>
 <div id="app"></div>
 <div id="toast"></div>
 
 <script type="module">
+import CFX from './cardfx.js?v=1';
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyCky8WgwfPWjrq762Ul3JHNoiqTAPXzRxo",
   authDomain: "rummy-3c052.firebaseapp.com",
@@ -1069,10 +1072,10 @@ if(!pid){pid='p'+Math.random().toString(36).slice(2,10);LS.set('rummyPid',pid);}
 
 let FB=null, db=null, roomRef=null, unsub=null;
 let room=null, code=null, role=null;
-let sortMode=LS.get('rummySort','suit'), wasMyTurn=false, showRules=false, busy=false;
+let sortMode=LS.get('rummySort','suit'), wasMyTurn=false, showRules=false, busy=false, buzzOn=LS.get('rummyBuzz',true);
 
 function cardHTML(c,{cls='',act='',extra=''}={}){
-  const a=act?`data-act="${act}" data-c="${esc(c)}"`:'';
+  const a=(act?`data-act="${act}" data-c="${esc(c)}" `:'')+`data-cid="${esc(c)}"`;
   if(isCC(c)){
     const col=ccCol(c), v=ccVal(c), gl=CC_GLYPH[v]||v, wild=col==='K';
     return `<div class="card cc ${wild?'wild':''} ${cls}" style="--cc:${CC_HEX[col]}" ${a} ${extra}><span class="ck">${gl}${wild?'':'<br>'+CC_SHAPE[col]}</span><span class="dia"></span><span class="cv">${gl}</span><span class="ck ck2">${gl}${wild?'':'<br>'+CC_SHAPE[col]}</span></div>`;
@@ -1098,7 +1101,7 @@ function connect(c){
     room=norm(snap.val());
     if(room && role==='player'){
       const mine=room.status==='playing' && room.order[room.turn]===pid;
-      if(mine && !wasMyTurn && navigator.vibrate) try{navigator.vibrate([150,80,150]);}catch{}
+      if(mine && !wasMyTurn && buzzOn && navigator.vibrate) try{navigator.vibrate([150,80,150]);}catch{}
       wasMyTurn=mine;
     }
     render();
@@ -1129,7 +1132,8 @@ function scheduleBot(){
   clearTimeout(botTimer);
   if(role!=='table'||!room||room.status!=='playing'||!isBot(room,room.order[room.turn])) return;
   const g=G(room), quick=room.phase==='play'&&!(g.eights||g.clash||g.fish);
-  botTimer=setTimeout(async()=>{ if(!(await act({type:'bot'},true))) botTimer=setTimeout(scheduleBot,3000); },quick?900:1300);
+  // wait until the cards have finished flying (and the sounds played) so everyone can follow
+  botTimer=setTimeout(async()=>{ if(CFX.wait()>60){ scheduleBot(); return; } if(!(await act({type:'bot'},true))) botTimer=setTimeout(scheduleBot,3000); },(quick?900:1300)+CFX.wait());
 }
 function genCode(){const L='ABCDEFGHJKLMNPQRSTUVWXYZ';let s='';for(let i=0;i<4;i++)s+=L[Math.floor(Math.random()*L.length)];return s;}
 async function keepAwake(){try{ if('wakeLock' in navigator) await navigator.wakeLock.request('screen'); }catch{}}
@@ -1402,16 +1406,21 @@ function renderPlayer(){
       ${g.clash&&playing&&hand.length<=2&&r.opts.call==='on'?(r.called[pid]?'<button class="alt" disabled>📣 Shouted!</button>':'<button data-act="clashcall">📣 Clash!</button>'):''}
       <button class="ghost" data-act="sort">Sort: ${sortMode==='suit'?(g.clash?'colour':'suit'):'number'}</button>
       <button class="ghost" data-act="clear" ${sel.size?'':'disabled'}>Clear</button>
+      <button class="ghost" data-act="buzz" title="Buzz when it's your turn">${buzzOn?'📳 Buzz on':'📴 Buzz off'}</button>
       <button class="ghost" data-act="rules">Rules</button>
       <button class="ghost" data-act="exit">Exit</button>
     </div></div>${rulesModal()}`;
 }
 
+// sounds + mute button on the tablet once a game is dealt; phones stay quiet
+const cfxHelp={cardHTML:c=>cardHTML(c),isLocal,isBot,nameOf};
 function render(){
+  if(window.FX) FX.setup(role==='table'&&!!room&&room.status!=='lobby');
   if(!db) return;
   if(!role||!code) return renderHome();
   if(!room) return renderLost();
-  role==='table'?renderTable():renderPlayer();
+  if(role==='table'){ CFX.before(); renderTable(); CFX.table(room,cfxHelp); }
+  else { renderPlayer(); CFX.phone(room,pid); }
 }
 
 /* ---------- input ---------- */
@@ -1491,6 +1500,7 @@ document.addEventListener('click',async e=>{
     case 'lcall': act({type:'call'},false,localOf(room)); return;
     case 'stage': act({type:'stage',cards:[...(room.sel[pid]||[])]}); return;
     case 'unstage': act({type:'unstage'}); return;
+    case 'buzz': buzzOn=!buzzOn; LS.set('rummyBuzz',buzzOn); if(buzzOn) CFX.buzz(120); render(); return;
     case 'sort': sortMode=sortMode==='suit'?'rank':'suit'; LS.set('rummySort',sortMode); render(); return;
   }
 });

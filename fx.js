@@ -1,4 +1,4 @@
-// fx.js – shared animation + sound helpers for the tablet (board.html). Classic script: sets window.FX.
+// fx.js – shared animation + sound helpers for the tablet (board.html, index.html card games). Classic script: sets window.FX.
 // No audio files: every sound is synthesised with WebAudio. Sounds only play where FX.on is true (the tablet),
 // and only after the first tap on the page (browsers block audio until then). Mute is remembered per device.
 //
@@ -102,6 +102,14 @@
     neigh(){ tone(720,.5,{type:'sawtooth',vol:.06,to:430}); tone(940,.16,{type:'square',vol:.03,at:.05,to:1250}); },
     gallop(){ [0,.09,.25,.34].forEach(at=>knock(at,.25,200)); },
     horn(){ [[293,0,.9],[440,.5,.5],[587,.9,1.4]].forEach(([f,at,d])=>{ tone(f,d,{type:'sawtooth',vol:.07,at,attack:.06}); tone(f*1.003,d,{type:'square',vol:.03,at,attack:.06}); }); },
+    // card games (index.html)
+    riffle(){ for(let k=0;k<26;k++){ const at=k*.018+(k>13?.06:0); noise(.025,{vol:.12,at,freq:3000+Math.random()*2500,q:2.5}); } noise(.28,{vol:.14,at:.55,freq:900,to:3500,q:.7}); },
+    flick(){ noise(.05,{vol:.2,freq:4200,q:1.4,to:1800}); tone(2400,.02,{type:'triangle',vol:.03}); },
+    slap(){ noise(.07,{vol:.32,freq:1400,q:.7,to:500}); tone(170,.07,{type:'sine',vol:.18,to:110}); },
+    meld(){ [0,.07,.14].forEach((at,k)=>{ noise(.05,{vol:.22,at,freq:1600+k*300,q:.8,to:600}); tone(150+k*20,.06,{type:'sine',vol:.12,at,to:100}); }); tone(1319,.25,{type:'triangle',vol:.06,at:.24}); tone(1760,.35,{type:'triangle',vol:.05,at:.31}); },
+    knuckle(){ knock(0,.45,150); knock(.2,.45,150); },
+    fanfare(){ [[392,0,.18],[523,.18,.18],[659,.36,.18],[784,.54,.5],[659,.98,.16],[784,1.14,.9]].forEach(([f,at,d])=>{ tone(f,d,{type:'sawtooth',vol:.06,at,attack:.03}); tone(f*2,d,{type:'square',vol:.025,at,attack:.03}); tone(f/2,d,{type:'triangle',vol:.1,at}); });
+      for(let k=0;k<10;k++) noise(.05,{vol:.06,at:1.14+k*.08,freq:8000,q:4}); },
     bell(){ tone(1760,.8,{type:'sine',vol:.12}); tone(2640,.6,{type:'sine',vol:.05}); },
   };
   FX.SOUNDS=Object.keys(SOUNDS);
