@@ -64,6 +64,12 @@
     tile(){ noise(.04,{vol:.12,freq:3000,q:3}); tone(900,.05,{type:'triangle',vol:.08,to:1300}); },
     tiledrop(){ knock(0,.3,420); noise(.03,{vol:.12,at:.01,freq:4500,q:5}); },
     shuffle(){ for(let k=0;k<14;k++) knock(k*.04+Math.random()*.02,.1,380+Math.random()*200); },
+    // battleships
+    cannon(){ tone(75,.35,{type:'sine',vol:.45,to:38}); noise(.3,{vol:.35,freq:700,type:'lowpass',to:150}); tone(1900,.42,{type:'sine',vol:.05,at:.06,to:420}); },
+    splash(){ noise(.7,{vol:.38,freq:1400,to:350,q:.6}); noise(.22,{vol:.22,freq:4200,q:1}); for(let k=0;k<6;k++) tone(500+Math.random()*900,.07,{type:'sine',vol:.05,at:.18+k*.07,to:260}); },
+    blast(){ noise(.9,{vol:.55,freq:500,to:55,type:'lowpass',q:.8}); tone(85,.6,{type:'sine',vol:.4,to:35}); for(let k=0;k<7;k++) noise(.04,{vol:.16,at:.15+k*.08+Math.random()*.05,freq:2500+Math.random()*2000,q:3}); },
+    sink(){ tone(140,1.3,{type:'sawtooth',vol:.06,to:55}); tone(95,1.4,{type:'sine',vol:.2,to:45}); noise(1.3,{vol:.16,freq:320,type:'lowpass'}); for(let k=0;k<12;k++) tone(260+Math.random()*450,.06,{type:'sine',vol:.07,at:.35+k*.1+Math.random()*.05,to:800+Math.random()*500}); },
+    sonar(){ tone(1046,.9,{type:'sine',vol:.13}); tone(1046,.7,{type:'sine',vol:.04,at:.5}); },
     // draughts
     dclack(){ tone(1250,.045,{type:'triangle',vol:.2,to:800}); noise(.035,{vol:.28,freq:2800,q:3}); tone(230,.09,{type:'sine',vol:.22,to:150}); },
     dcap(){ knock(0,.4,330); knock(.06,.3,460); noise(.18,{vol:.16,at:.05,freq:1500,to:300,q:1}); tone(620,.18,{type:'square',vol:.04,at:.08,to:240}); },

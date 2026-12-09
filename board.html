@@ -173,7 +173,7 @@
 <script src="art.js"></script>
 <script src="rooms.js?v=1"></script>
 <script src="mjtiles.js?v=1"></script>
-<script src="fx.js?v=6"></script>
+<script src="fx.js?v=7"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -186,6 +186,7 @@ import * as PT from './property.js?v=2';
 import * as WD from './words.js?v=1';
 import * as Bots from './bots.js?v=8';
 import TFX from './tilefx.js?v=1';
+import * as BS from './bships.js?v=1';
 const FIREBASE_CONFIG={apiKey:"AIzaSyCky8WgwfPWjrq762Ul3JHNoiqTAPXzRxo",authDomain:"rummy-3c052.firebaseapp.com",
   databaseURL:"https://rummy-3c052-default-rtdb.europe-west1.firebasedatabase.app",projectId:"rummy-3c052",
   storageBucket:"rummy-3c052.firebasestorage.app",messagingSenderId:"1023943535555",appId:"1:1023943535555:web:6b5c2634f49eee64dceb76"};
@@ -196,7 +197,7 @@ const GAMES={
   ludo:{name:'Ludo',blurb:'Roll a 6 to get out, race your 4 tokens home, knock others back.',min:2,max:4},
   connect4:{name:'Connect Four',blurb:'Drop discs – get 4 in a row.',min:2,max:2},
   draughts:{name:'Draughts',blurb:'Classic checkers. Jumps are compulsory.',min:2,max:2},
-  battleships:{name:'Battleships',blurb:'Your fleet is hidden on your phone. Fire on the tablet.',min:2,max:2},
+  battleships:{name:'Battleships',blurb:'Place your fleet in secret on your phone. Fire on the tablet.',min:2,max:2},
   tiles:{name:'Tile Rummy',blurb:'Number tiles in 4 colours. Build runs and groups, rearrange the table. Open with 30.',min:2,max:4},
   yatzy:{name:'Yatzy',blurb:'Roll and hold 5 dice on your phone. Fill the scorecard on the tablet.',min:1,max:4},
   chess:{name:'Chess',blurb:'The classic. Tap a piece, then a dot. White goes first.',min:2,max:2},
@@ -235,6 +236,15 @@ function randomFleet(){
         if(cells.every(x=>!used.has(x))){ cells.forEach(x=>used.add(x)); ships.push({n,cells,sunk:false}); placed=true; } }
       if(!placed){ok=false;break;} }
     if(ok) return ships; }
+}
+// a fleet a player placed themselves: every ship once, straight, on the board, no overlaps (touching is fine)
+function bsFleetOk(ships){
+  if(!Array.isArray(ships)||ships.length!==FLEET.length) return false; const used=new Set();
+  return FLEET.every(([n,len],k)=>{ const x=ships[k]; if(!x||x.n!==n||!Array.isArray(x.cells)||x.cells.length!==len) return false;
+    const c=x.cells.map(Number).sort((a,b)=>a-b); if(!c.every(v=>Number.isInteger(v)&&v>=0&&v<100&&!used.has(v))) return false;
+    const step=len>1?c[1]-c[0]:1; if(step!==1&&step!==10) return false;
+    if(!c.every((v,i)=>v===c[0]+i*step)) return false; if(step===1&&Math.floor(c[0]/10)!==Math.floor(c[len-1]/10)) return false;
+    c.forEach(v=>used.add(v)); return true; });
 }
 // Draughts: board string of 64 chars. r/R red (moves up), w/W white (moves down)
 function dInit(){ let b=''; for(let i=0;i<64;i++){ const r=Math.floor(i/8),c=i%8,dark=(r+c)%2===1; b+=!dark?'.':r<3?'w':r>4?'r':'.'; } return b; }
@@ -348,6 +358,8 @@ function apply(r,pid,a){
       r.s.ships[pid]=randomFleet(); return r;
     case 'bsReady':
       if(r.s.phase!=='setup') throw new Error('Already playing');
+      if(r.s.ready[pid]) throw new Error('Fleet already locked in');
+      if(a.ships){ if(!bsFleetOk(a.ships)) throw new Error('That fleet layout is not allowed'); r.s.ships[pid]=a.ships.map(x=>({n:x.n,cells:x.cells.map(Number),sunk:false})); }
       r.s.ready[pid]=true; addLog(r,`⚓ ${nameOf(r,pid)} is ready.`);
       if(r.order.every(p=>r.s.ready[p])){ r.s.phase='play'; r.turn=0; addLog(r,`All fleets ready – ${nameOf(r,r.order[0])} fires first!`); }
       return r;
@@ -720,7 +732,7 @@ const RULES={
   mahjong:MJ.RULES,
   property:PT.RULES,
   words:WD.RULES,
-  battleships:['Your fleet is on <b>your phone</b> – keep it hidden! Tap <b>Shuffle</b> until you like the layout, then <b>Ready</b>.','Fleet: Carrier 5, Battleship 4, Cruiser 3, Submarine 3, Destroyer 2.','On your turn, tap a square on the <b>other player\'s grid</b> on the tablet to fire.','Red = hit, dot = miss. Sunk ships turn dark red.','Sink the whole enemy fleet to win.']
+  battleships:['Place your fleet on <b>your phone</b> (or on the tablet when you play the computer) – keep it hidden! <b>Drag</b> each ship onto the sea, or tap a ship below the sea and then tap where it should go. Tap a ship again (or <b>🔄 Turn</b>) to turn it. <b>🎲 Random</b> places them all for you, <b>🧹 Clear</b> starts again. Tap <b>⚓ Ready</b> when all five are placed.','Ships may touch but not overlap.','Fleet: Carrier 5, Battleship 4, Cruiser 3, Submarine 3, Destroyer 2.','On your turn, tap a square on the <b>other player\'s grid</b> on the tablet to fire.','🔥 Flames = hit, white ring = miss. A sunk ship shows up as a burnt-out wreck.','Sink the whole enemy fleet to win.']
 };
 
 /* ---------------- app ---------------- */
@@ -963,29 +975,23 @@ function draughtsView(r){
     cells+=`<div class="${dark?'dk':'lt'} g${(rr*3+c*5)%3} ${tg.has(i)?'tgt':''} ${last.includes(i)?'last':''}" data-act="dsq" data-i="${i}">${piece}</div>`; }
   return `${D_DEFS}<div class="dwrap" style="--bs:${8*cs+2*pad}px;--dp:${pad}px;--cs:${cs}px"><div class="dgrid">${cells}</div></div>`;
 }
-function bsGrid(r,owner,{target=false,showShips=false,gs=300}={}){
-  const shooter=r.order.find(p=>p!==owner), shots=r.s.shots[shooter]||'.'.repeat(100), ships=r.s.ships[owner]||[];
-  const shipAt={}; ships.forEach(sh=>sh.cells.forEach(c=>shipAt[c]=sh));
-  let cells='';
-  for(let i=0;i<100;i++){ const sh=shipAt[i], st=shots[i]; let cls='';
-    if(st==='x') cls=sh&&sh.sunk?'sunk':'hit'; else if(st==='o') cls='miss'; else if(showShips&&sh) cls='ship';
-    if(showShips&&sh&&st==='x') cls=sh.sunk?'sunk':'hit';
-    cells+=`<div class="${cls}" ${target?`data-act="fire" data-i="${i}"`:''}>${st==='x'?'✕':''}</div>`; }
-  return `<div class="bsgrid ${target?'target':''}" style="--gs:${gs}px">${cells}</div>`;
-}
+function bsGrid(r,owner,opts={}){ return BS.grid(r,owner,opts); }
 function bsView(r){
-  const gs=Math.min((window.innerWidth-(window.innerWidth>900?420:60))/2, window.innerHeight-260, 440);
-  const cur=r.order[r.turn], s=r.s;
-  const lp=localOf(r);
+  const lp=localOf(r), cur=r.order[r.turn], s=r.s;
   if(s.phase==='setup'){
-    const mine=lp&&!s.ready[lp]?`<div style="text-align:center;margin-top:10px"><div style="font-weight:800;margin-bottom:6px">${esc(nameOf(r,lp))}'s fleet</div>${bsGrid(r,lp,{showShips:true,gs:Math.min(gs,380)})}
-      <div class="row" style="margin-top:8px"><button class="ghost" data-act="bsShuffle">🔀 Shuffle</button><button data-act="bsReady">⚓ Ready</button></div></div>`:'';
-    return `<div class="panel" style="text-align:center;font-size:20px">⚓ ${lp&&!s.ready[lp]?'Shuffle your fleet until you like it, then tap Ready':'Place your fleets on your phones'}<br><span class="muted">${r.order.map(p=>`${esc(nameOf(r,p))}: ${s.ready[p]?'ready ✓':'placing…'}`).join(' · ')}</span>${mine}</div>`;
+    const status=`<span class="muted">${r.order.map(p=>`${esc(nameOf(r,p))}: ${s.ready[p]?'ready ✓':'placing…'}`).join(' · ')}</span>`;
+    if(lp&&!s.ready[lp]){ const gs=Math.max(260,Math.min(window.innerWidth-60, window.innerHeight-330, 520));
+      return `<div class="panel" style="text-align:center"><div style="font-size:20px;font-weight:800">⚓ ${esc(nameOf(r,lp))}, place your fleet</div>${status}<div style="margin-top:10px">${BS.editor(r,lp,gs)}</div></div>`; }
+    BS.clearDraft();
+    return `<div class="panel" style="text-align:center;font-size:20px">⚓ Place your fleets on your phones<br>${status}</div>`;
   }
-  return `<div class="row" style="align-items:flex-start">${r.order.map(p=>{ const isTarget=r.status==='playing'&&p!==cur;
+  BS.clearDraft();
+  const gs=Math.max(240,Math.min((window.innerWidth-(window.innerWidth>900?420:60))/2, window.innerHeight-300, 470));
+  return BS.DEFS+`<div class="row" style="align-items:flex-start;gap:22px">${r.order.map(p=>{ const isTarget=r.status==='playing'&&p!==cur;
     const sunk=(s.ships[p]||[]).filter(x=>x.sunk).length;
     return `<div style="text-align:center"><div style="font-weight:800;margin-bottom:6px">${esc(nameOf(r,p))}'s waters · ${sunk}/5 sunk</div>
-      <div class="${isTarget?'glow':''}" style="border-radius:12px">${bsGrid(r,p,{target:isTarget,gs,showShips:p===lp})}</div>
+      <div class="${isTarget&&!r.players[cur].bot?'glow':''}" style="border-radius:12px;display:inline-block">${BS.grid(r,p,{target:isTarget&&!r.players[cur].bot,gs,showShips:p===lp})}</div>
+      ${BS.tally(r,p)}
       ${isTarget&&!r.players[cur].bot?`<div style="margin-top:6px;color:var(--gold);font-weight:800">${esc(nameOf(r,cur))}: tap here to fire</div>`:''}</div>`; }).join('')}</div>`;
 }
 
@@ -1096,7 +1102,7 @@ function turnHint(r){
     case 'ludo': return s.phase==='move'?`Rolled ${s.dice} – tap a glowing token`:'Tap Roll';
     case 'yatzy': return s.rolls?`Roll ${s.rolls}/3 – tap dice to hold, Roll again, or tap a gold number to score`:'Tap Roll';
   }
-  if(r.game==='battleships'&&s.phase==='setup'&&localOf(r)&&!s.ready[localOf(r)]) return 'Shuffle your fleet, then tap Ready';
+  if(r.game==='battleships'&&s.phase==='setup'&&localOf(r)&&!s.ready[localOf(r)]) return 'Place your fleet, then tap Ready';
   switch(r.game){
     case 'snakes': return 'Tap Roll on your phone';
     case 'ludo': return s.phase==='move'?`Rolled ${s.dice} – tap a glowing token`:'Tap Roll on your phone';
@@ -1186,14 +1192,17 @@ function renderPlayer(){
   } else if(r.game==='words'){
     ({small,controls}=WD.phone(r,pid,myTurn));
   } else if(r.game==='battleships'){
-    const s=r.s, gs=Math.min(window.innerWidth-24,420);
-    if(s.phase==='setup'){
-      small=s.ready[pid]?'Waiting for the other player…':'Shuffle until you like it, then tap Ready';
-      controls=`<div class="row">${bsGrid(r,pid,{showShips:true,gs})}</div>${s.ready[pid]?'':`<div class="row"><button class="ghost" data-act="bsShuffle">🔀 Shuffle</button><button data-act="bsReady">⚓ Ready</button></div>`}`;
+    const s=r.s, gs=Math.min(window.innerWidth-24,440);
+    if(s.phase==='setup'&&!s.ready[pid]){
+      small='Place your fleet: drag ships onto the sea, tap a ship to turn it';
+      controls=BS.editor(r,pid,Math.min(gs,window.innerHeight-260));
+    } else if(s.phase==='setup'){
+      BS.clearDraft(); small='Waiting for the other player…';
+      controls=`<div class="row">${BS.DEFS}${BS.grid(r,pid,{showShips:true,gs})}</div>`;
     } else {
-      small=myTurn?'Fire on the tablet!':'Your fleet – incoming fire shows here';
+      BS.clearDraft(); small=myTurn?'Fire on the tablet!':'Your fleet – incoming fire shows here';
       const lost=s.ships[pid].filter(x=>x.sunk).map(x=>x.n);
-      controls=`<div class="row">${bsGrid(r,pid,{showShips:true,gs})}</div><div class="muted" style="text-align:center">${lost.length?'Lost: '+lost.join(', '):'No ships lost yet'}</div>`;
+      controls=`<div class="row">${BS.DEFS}${BS.grid(r,pid,{showShips:true,gs})}</div>${BS.tally(r,pid)}<div class="muted" style="text-align:center">${lost.length?'Lost: '+lost.join(', '):'No ships lost yet'}</div>`;
     }
   } else {
     small=myTurn?(r.game==='connect4'?'Tap a column on the tablet':'Make your move on the tablet'):'';
@@ -1204,13 +1213,14 @@ function renderPlayer(){
     <div style="margin-top:auto" class="row">${r.status==='playing'?'<button class="ghost" data-act="resign">Resign</button>':''}<button class="ghost" data-act="exit">Exit</button></div></div>${rulesTab()}`;
 }
 // games that use fx.js sounds/animations on the tablet (mute button shows for these)
-const FX_GAMES=['property','conquest','island','tiles','chess','draughts'];
+const FX_GAMES=['property','conquest','island','tiles','chess','draughts','battleships'];
 function fxSetup(){ if(!window.FX) return; FX.setup(role==='table'&&!!room&&room.status!=='lobby'&&FX_GAMES.includes(room.game));
   if(FX.music&&!(role==='table'&&room&&room.game==='chess'&&room.status==='playing'&&chessMode==='3d'&&chessMusic)) FX.music(false); }
 if(window.FX) FX.setRender(()=>render());
 function render(){ fxSetup(); if(!db) return; if(!role||!code) return renderHome(); if(!room){ $app.innerHTML=`<div class="wrap"><div class="panel"><h2>Room closed</h2><button class="big" data-act="home">Back</button></div></div>`; return; } if(role==='table'&&room.game==='words') WD.ensure(room,()=>{ if(room&&room.game==='words') render(); }); role==='table'?(TFX.before(),renderTable(),TFX.table(room),chessAfter(),draughtsAfter(),scheduleBot()):(renderPlayer(),TFX.phone(room,pid)); }
 window.addEventListener('resize',()=>{ if(!rnTyping()) render(); });
 
+BS.init({FLEET,randomFleet,act,render:()=>render(),toast,room:()=>room,role:()=>role,code:()=>code,pid:()=>pid});
 let closeArmed=0, resignArmed=0;
 document.addEventListener('click',async e=>{
   const el=e.target.closest('[data-act]'); if(!el||el.disabled) return;
@@ -1219,6 +1229,7 @@ document.addEventListener('click',async e=>{
   if(a.startsWith('cq')&&room&&CQ.click(el,{act,render,room,pid})) return;
   if(a.startsWith('mj')&&room&&MJ.click(el,{act,render,room,pid})) return;
   if(a.startsWith('pt')&&room&&PT.click(el,{act,render,room,pid,toast})) return;
+  if(a.startsWith('bs')&&room&&BS.click(el)) return;
   if(a.startsWith('wd')&&room&&WD.click(el,{act,render,room,pid,toast,setSel:v=>FB.set(FB.ref(db,`rooms/b_${code}/s/sel/${pid}`),v)})) return;
   switch(a){
     case 'rules': showRules=!showRules; render(); return;
@@ -1249,7 +1260,7 @@ document.addEventListener('click',async e=>{
     // tablet moves
     case 'ludo': act({type:'ludo',t:+el.dataset.t},true); return;
     case 'drop': if(room.status==='playing') act({type:'drop',col:+el.dataset.c},true); return;
-    case 'fire': if(room.status==='playing') act({type:'fire',cell:+el.dataset.i},true); return;
+    case 'fire': if(room.status==='playing'&&!BS.busy()) act({type:'fire',cell:+el.dataset.i},true); return;
     case 'tsel': act({type:'tsel',id:el.dataset.id},true); return;
     case 'toSet': act({type:'toSet',i:+el.dataset.i},true); return;
     case 'newSet': act({type:'newSet'},true); return;
