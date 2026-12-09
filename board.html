@@ -173,7 +173,7 @@
 <script src="art.js"></script>
 <script src="rooms.js?v=1"></script>
 <script src="mjtiles.js?v=1"></script>
-<script src="fx.js?v=9"></script>
+<script src="fx.js?v=10"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -189,6 +189,7 @@ import * as Bots from './bots.js?v=9';
 import TFX from './tilefx.js?v=1';
 import * as BS from './bships.js?v=1';
 import * as SL from './snakes.js?v=2';
+import * as LU from './ludo.js?v=1';
 const FIREBASE_CONFIG={apiKey:"AIzaSyCky8WgwfPWjrq762Ul3JHNoiqTAPXzRxo",authDomain:"rummy-3c052.firebaseapp.com",
   databaseURL:"https://rummy-3c052-default-rtdb.europe-west1.firebasedatabase.app",projectId:"rummy-3c052",
   storageBucket:"rummy-3c052.firebasestorage.app",messagingSenderId:"1023943535555",appId:"1:1023943535555:web:6b5c2634f49eee64dceb76"};
@@ -321,11 +322,12 @@ function init(r){
 function ludoCan(r,p,t,d){ const pos=r.s.tok[p][t]; return pos===-1?d===6:pos+d<=56; }
 function ludoMove(r,p,t){
   const s=r.s, d=s.dice, seat=seatOf(r,p), me=nameOf(r,p);
-  const pos=s.tok[p][t], np=pos===-1?0:pos+d; let cap=false;
+  const pos=s.tok[p][t], np=pos===-1?0:pos+d; let cap=false; const caps=[];
   s.tok[p][t]=np;
   if(np<=50){ const abs=ludoAbs(seat,np);
-    if(!SAFE.has(abs)) r.order.forEach(q=>{ if(q===p) return; s.tok[q]=s.tok[q].map(x=>{ if(x>=0&&x<=50&&ludoAbs(seatOf(r,q),x)===abs){cap=true; addLog(r,`💥 ${me} knocked ${nameOf(r,q)} back to base!`); return -1;} return x; }); });
+    if(!SAFE.has(abs)) r.order.forEach(q=>{ if(q===p) return; s.tok[q]=s.tok[q].map((x,u)=>{ if(x>=0&&x<=50&&ludoAbs(seatOf(r,q),x)===abs){cap=true; caps.push([q,u,x]); addLog(r,`💥 ${me} knocked ${nameOf(r,q)} back to base!`); return -1;} return x; }); });
   }
+  s.mv={n:((s.mv&&s.mv.n)||0)+1,p,t,f:pos,to:np,c:caps}; // lets the tablet replay the move
   if(np===56) addLog(r,`🏠 ${me} got a token home!`);
   if(s.tok[p].every(x=>x===56)){ win(r,p); return; }
   if(d===6||cap||np===56){ s.phase='roll'; addLog(r,`${me} rolls again!`); }
@@ -405,7 +407,7 @@ function apply(r,pid,a){
       }
       if(r.game==='ludo'){
         if(s.phase!=='roll') throw new Error('Move a token on the board first');
-        const d=roll6(); s.dice=d; s.roller=pid;
+        const d=roll6(); s.dice=d; s.roller=pid; s.rn=(s.rn||0)+1;
         const can=[0,1,2,3].filter(t=>ludoCan(r,pid,t,d));
         addLog(r,`${me} rolled ${d}.`);
         if(!can.length){ addLog(r,`No move for ${me}.`); nextTurn(r); return r; }
@@ -710,6 +712,8 @@ function chessApply(r,pid,a){
   throw new Error('Unknown move');
 }
 // LOGIC-END
+LU.init({LOOP,SAFE,HOMECOL,BASE});
+{ const st=document.createElement('style'); st.textContent=LU.CSS; document.head.appendChild(st); }
 const BOTLIB={ludoCan,ludoAbs,seatOf,SAFE,dMoves,setCh,cLegal,cMake,cInCheck,YCATS,yScore,tIsJ,tNum,tCol,tFit,tSort,TCOL};
 
 const RULES={
@@ -898,28 +902,11 @@ function snakesAfter(){ if(!room||room.game!=='snakes'||room.status==='lobby') r
   slot.appendChild(slEl); if(role==='table'&&window.FX) SL.frame(code,room,FX); }
 if(window.FX) FX.addBusy(SL.busy); // bots wait while a token hops, climbs or slides
 function ludoView(r){
-  const bs=bsize(), s=r.s, seats=r.order.map(p=>seatOf(r,p));
-  const color=Array.from({length:225},()=>'#fff'), mark={};
-  [0,1,2,3].forEach(k=>{ const [bx,by]=BASE[k]; for(let y=0;y<6;y++)for(let x=0;x<6;x++) color[(by+y)*15+bx+x]=COLORS[k]+(seats.includes(k)?'':'55');
-    for(let j=0;j<5;j++){ const [x,y]=HOMECOL[k](j); color[y*15+x]=COLORS[k]; }
-    const [sx,sy]=LOOP[k*13]; color[sy*15+sx]=COLORS[k]; });
-  [8,21,34,47].forEach(i=>{ const [x,y]=LOOP[i]; mark[y*15+x]='★'; });
-  for(let y=6;y<9;y++)for(let x=6;x<9;x++) color[y*15+x]='#222';
-  const cells=color.map((c,i)=>`<div style="background:${c}">${mark[i]||''}</div>`).join('');
-  const cur=r.order[r.turn], moving=r.status==='playing'&&s.phase==='move';
-  const toks=[];
-  r.order.forEach(p=>{ const seat=seatOf(r,p);
-    s.tok[p].forEach((pos,t)=>{ let x,y;
-      if(pos===-1){ const [bx,by]=BASE[seat]; x=bx+1.5+(t%2)*3; y=by+1.5+Math.floor(t/2)*3; }
-      else if(pos<=50){ [x,y]=LOOP[ludoAbs(seat,pos)]; x+=.5; y+=.5; }
-      else if(pos<=55){ [x,y]=HOMECOL[seat](pos-51); x+=.5; y+=.5; }
-      else { [x,y]=FINISH[seat]; x+=.5+(t-1.5)*.18; y+=.5; }
-      const same=s.tok[p].filter((q,u)=>u<t&&q===pos&&pos>=0&&pos<56).length; x+=same*.15; y-=same*.15;
-      const can=moving&&p===cur&&ludoCan(r,p,t,s.dice);
-      toks.push(`<div class="ltok ${can?'can':''}" ${can?`data-act="ludo" data-t="${t}"`:''} style="left:${x/15*100}%;top:${y/15*100}%;background:${COLORS[seat]}"></div>`);
-    }); });
-  return `<div class="bwrap" style="--bs:${bs}px"><div class="lgrid">${cells}</div><div class="overlay">${toks.join('')}</div></div>`;
+  const s=r.s, cur=r.order[r.turn], moving=r.status==='playing'&&s.phase==='move'&&!(r.players[cur]&&r.players[cur].bot);
+  return LU.view(code,r,{bs:bsize(),seat:p=>seatOf(r,p),can:(p,t)=>moving&&p===cur&&ludoCan(r,p,t,s.dice)},role==='table'?window.FX:null);
 }
+function ludoAfter(){ if(!room||room.game!=='ludo'||room.status==='lobby') return; LU.after(code,room,p=>seatOf(room,p),window.FX); }
+if(window.FX) FX.addBusy(LU.busy); // bots wait while pawns hop, get knocked home or celebrate
 function c4View(r){
   const bs=Math.min(bsize(),640), g=r.s.g, line=new Set(r.s.line||[]), can=r.status==='playing';
   let cols='';
@@ -1145,7 +1132,9 @@ function renderTable(){
     const view={snakes:snakesView,ludo:ludoView,connect4:c4View,draughts:draughtsView,battleships:bsView,tiles:tilesView,yatzy:yatzyView,chess:chessView,island:r=>IB.view(r,bsize()),conquest:r=>CQ.view(r,bsize()),mahjong:MJ.view,property:r=>PT.view(r,bsize()),words:r=>WD.view(r,bsize()),quiz:r=>QZ.view(r,bsize())}[r.game](r);
     const banner=r.status==='over'?`<div class="banner"><h2>${r.winner?`🏆 ${esc(nameOf(r,r.winner))} wins!`:'Game over'}</h2><div class="row"><button class="alt" data-act="start">Play again</button><button class="ghost" style="color:#2a2000;background:rgba(0,0,0,.1)" data-act="lobby">Choose another game</button></div></div>`
       :`<div class="turnbar"><span class="dot" style="display:inline-block;vertical-align:middle;background:${r.game==='connect4'?(r.turn?COLORS[2]:COLORS[0]):r.game==='draughts'?(r.turn?'#f4f1e8':'#d12d2d'):r.game==='chess'?(r.turn?'#141414':'#fff'):colorOf(r,cur)}"></span> ${esc(nameOf(r,cur))}'s turn<small>${turnHint(r)}</small></div>`;
-    const dice=r.game==='snakes'&&r.s.dice&&window.FX?`<div class="slside">${FX.dice('sl:'+code,r.s.n||0,[r.s.dice],92)}</div>`:(r.game==='snakes'||r.game==='ludo')&&r.s.dice?`<div class="die">${DICE[r.s.dice]}</div>`:'';
+    const dice=r.game==='snakes'&&r.s.dice&&window.FX?`<div class="slside">${FX.dice('sl:'+code,r.s.n||0,[r.s.dice],92)}</div>`
+      :r.game==='ludo'&&r.s.dice&&window.FX?`<div class="luside">${FX.dice('lu:'+code,r.s.rn||0,[r.s.dice],92,{color:LU.TINT[seatOf(r,r.s.roller)]||'#f3efe4'})}<small>${esc(nameOf(r,r.s.roller))} rolled</small></div>`
+      :(r.game==='snakes'||r.game==='ludo')&&r.s.dice?`<div class="die">${DICE[r.s.dice]}</div>`:'';
     body=`${banner}<div class="stage">${view}<div class="side">${dice}${localSide(r)}<div class="log">${r.log.map(l=>`<div>${esc(l)}</div>`).join('')}</div></div></div>`;
   }
   $app.innerHTML=`<div class="table g-${r.status==='lobby'?'lobby':r.game}"><div class="tophead"><div class="code">Room <b>${code}</b> · ${esc(g.name)}</div>
@@ -1170,7 +1159,7 @@ function renderPlayer(){
   if(dice){
     const canRoll=myTurn&&(r.game==='snakes'||r.s.phase==='roll');
     small=myTurn?(canRoll?'Tap Roll!':'Tap a glowing token on the tablet'):'';
-    controls=`${r.s.dice?`<div class="row">${r.game==='snakes'&&window.FX?FX.dice('slp:'+code,r.s.n||0,[r.s.dice],64):`<div class="die small">${DICE[r.s.dice]}</div>`}</div>`:''}<button class="rollbtn" data-act="roll" ${canRoll?'':'disabled'}>🎲 Roll</button>`;
+    controls=`${r.s.dice?`<div class="row">${r.game==='snakes'&&window.FX?FX.dice('slp:'+code,r.s.n||0,[r.s.dice],64):r.game==='ludo'&&window.FX?FX.dice('lup:'+code,r.s.rn||0,[r.s.dice],64,{color:LU.TINT[seatOf(r,r.s.roller)]||'#f3efe4'}):`<div class="die small">${DICE[r.s.dice]}</div>`}</div>`:''}<button class="rollbtn" data-act="roll" ${canRoll?'':'disabled'}>🎲 Roll</button>`;
     if(r.game==='snakes') controls+=`<div class="muted" style="text-align:center">You're on square <b>${r.s.pos[pid]||0}</b></div>`;
     if(r.game==='ludo') controls+=`<div class="muted" style="text-align:center">Home: <b>${r.s.tok[pid].filter(x=>x===56).length}</b>/4 · Out: <b>${r.s.tok[pid].filter(x=>x>=0&&x<56).length}</b></div>`;
   } else if(r.game==='tiles'){
@@ -1228,11 +1217,11 @@ function renderPlayer(){
     <div style="margin-top:auto" class="row">${r.status==='playing'?'<button class="ghost" data-act="resign">Resign</button>':''}<button class="ghost" data-act="exit">Exit</button></div></div>${rulesTab()}`;
 }
 // games that use fx.js sounds/animations on the tablet (mute button shows for these)
-const FX_GAMES=['property','conquest','island','tiles','chess','draughts','battleships','snakes','quiz'];
+const FX_GAMES=['property','conquest','island','tiles','chess','draughts','battleships','snakes','quiz','ludo'];
 function fxSetup(){ if(!window.FX) return; FX.setup(role==='table'&&!!room&&room.status!=='lobby'&&FX_GAMES.includes(room.game));
   if(FX.music&&!(role==='table'&&room&&room.game==='chess'&&room.status==='playing'&&chessMode==='3d'&&chessMusic)) FX.music(false); }
 if(window.FX) FX.setRender(()=>render());
-function render(){ fxSetup(); if(!db) return; if(!role||!code) return renderHome(); if(!room){ $app.innerHTML=`<div class="wrap"><div class="panel"><h2>Room closed</h2><button class="big" data-act="home">Back</button></div></div>`; return; } if(role==='table'&&room.game==='words') WD.ensure(room,()=>{ if(room&&room.game==='words') render(); }); role==='table'?(TFX.before(),renderTable(),TFX.table(room),chessAfter(),draughtsAfter(),snakesAfter(),scheduleBot()):(renderPlayer(),TFX.phone(room,pid)); }
+function render(){ fxSetup(); if(!db) return; if(!role||!code) return renderHome(); if(!room){ $app.innerHTML=`<div class="wrap"><div class="panel"><h2>Room closed</h2><button class="big" data-act="home">Back</button></div></div>`; return; } if(role==='table'&&room.game==='words') WD.ensure(room,()=>{ if(room&&room.game==='words') render(); }); role==='table'?(TFX.before(),renderTable(),TFX.table(room),chessAfter(),draughtsAfter(),snakesAfter(),ludoAfter(),scheduleBot()):(renderPlayer(),TFX.phone(room,pid)); }
 window.addEventListener('resize',()=>{ if(!rnTyping()) render(); });
 
 BS.init({FLEET,randomFleet,act,render:()=>render(),toast,room:()=>room,role:()=>role,code:()=>code,pid:()=>pid});

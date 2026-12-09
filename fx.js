@@ -81,6 +81,10 @@
     slide(){ tone(1400,.9,{type:'sine',vol:.12,to:180}); tone(1420,.9,{type:'triangle',vol:.05,to:190}); },
     yay(){ [784,988,1319].forEach((f,k)=>tone(f,.22,{type:'triangle',vol:.12,at:k*.08})); noise(.3,{vol:.04,at:.15,freq:9000,q:4}); },
     aww(){ tone(440,.35,{type:'sawtooth',vol:.05,to:400}); tone(392,.6,{type:'sawtooth',vol:.05,at:.3,to:300}); },
+    // ludo
+    lout(){ tone(260,.22,{type:'sine',vol:.22,to:880}); noise(.18,{vol:.08,freq:1200,to:5000,q:1}); [1319,1760].forEach((f,k)=>tone(f,.12,{type:'triangle',vol:.07,at:.16+k*.07})); },
+    lcap(){ knock(0,.5,240); tone(150,.18,{type:'sine',vol:.3,to:70}); tone(1900,.75,{type:'sine',vol:.09,at:.12,to:260}); knock(.88,.3,160); knock(.98,.15,200); },
+    lhome(){ [659,784,988,1319,1568,1976].forEach((f,k)=>tone(f,.3,{type:'triangle',vol:.11,at:k*.07})); for(let k=0;k<8;k++) noise(.04,{vol:.06,at:.25+k*.07,freq:8000,q:4}); tone(2637,.8,{type:'sine',vol:.05,at:.45}); },
     // chess battles
     swing(){ noise(.22,{vol:.22,freq:600,to:3500,q:1.5}); },
     clang(){ [523,1187,1739,2631].forEach((f,k)=>tone(f,.5-k*.08,{type:'sine',vol:.12-k*.02})); noise(.05,{vol:.25,freq:5000,q:2}); },
